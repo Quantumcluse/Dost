@@ -1,4 +1,8 @@
-# Handoff: Part 1 → Part 2
+# Handoff
+
+**Part 2 is finished in software; section 7 has its status, commands, decisions and what
+is left to do by hand.** Sections 1 to 6 are the Part 1 notes. Where they say "Part 2
+must build" or "placeholder", that work is now done.
 
 Part 1 built the repo, the contracts, the firmware and the laptop core (Hadi's files
 from the plan, section 2). Part 2 builds voice, weather, speaking, the API, the
@@ -229,3 +233,121 @@ positions, the touch threshold, the darkness level, and mic volume (`AUDIO_SHIFT
 - Response times with the simulator are near 0 ms because the fake Dost acks at once.
 - `requirements.txt` pins `torch==2.15.0+cpu` and adds the PyTorch CPU index, so
   `pip install -r requirements.txt` works on its own.
+
+---
+
+## 7. Part 2 status (16 December 2026)
+
+### What was built
+
+| Piece | File | State |
+|---|---|---|
+| Speech-to-text, laptop mic recording | `app/stt.py` | Tested with real Whisper |
+| Weather with saved backup | `app/weather.py` | Tested with the real service and offline |
+| Speaking | `app/speak.py` | Runs with the Windows voice |
+| Voice flow (touch → listen → clip → transcribe → understand → rules → react → speak), laptop mic, error log | `app/main.py` | Tested with the fake Dost |
+| API, all 7 endpoints | `api/server.py` | Tested |
+| API demo script | `api/client.py`, `api/samples/` | 7 of 7 requests answered |
+| Dashboard: Live, Controls, Analytics | `dashboard/app.py` | Checked in a browser: connected, disconnected, program stopped, both CSV exports |
+| .exe settings and dashboard launcher | `build/` | Builds and runs, see below |
+| Setup and usage | `README.md` | Done, except the wiring photo |
+
+Not changed: the message format, API addresses, database tables, function signatures and
+the firmware.
+
+### Tests
+
+`python -m pytest`: **253 passed, 0 failed, 0 skipped** (195 from Part 1, the rest new).
+
+| New file | Covers |
+|---|---|
+| `tests/test_weather.py` | Fresh answer, saving, offline with age, bad replies, broken or missing saved file |
+| `tests/test_stt.py` | Silence, hum, volume, Whisper settings, WAV conversion, unreadable audio (Whisper itself is replaced) |
+| `tests/test_api.py` | Every endpoint on the fake Dost, good and bad requests, unplugged, touch, both mics |
+
+`tests/test_messages.py` has one new test, for the link fix below.
+
+**Measured on this laptop with the fake Dost** (not the plan's section 10 numbers, which
+need the real device and voices): spoken commands 1.2 to 2.9 s from end of speech to ack;
+50 typed math calls through the API, 6 ms on average, 13 ms slowest.
+
+### Part 1 bug that was fixed
+
+`link.py` threw away its buffer above 65536 bytes even when it held a complete message. A
+3-second clip is 96000 bytes, so a clip that arrived in one read was lost. It now only
+drops data that has no line end.
+
+### The .exe
+
+Built successfully on Windows 11 with PyInstaller 6.22.3: `dist/dost/dost.exe`, 1.2 GB with both
+models. Run with `--sim`, downloads blocked and the model cache hidden, it answered 7 of 7 demo
+requests and both Listen calls. Not yet tried on a second laptop or with the real Dost.
+
+PyInstaller needs one data file beyond the plan's list (`kernels`, which comes with
+transformers); without it the .exe builds but crashes at start. The dashboard is not
+inside the .exe.
+
+### Commands
+
+```powershell
+python app/main.py --sim            # fake Dost; the API starts with it
+python app/main.py                  # real Dost
+build\run_dashboard.bat             # dashboard, in a second window
+python api/client.py                # API demo, in a second window
+python -m pytest
+pyinstaller build/dost.spec --noconfirm --distpath dist --workpath build/work
+```
+
+### Decisions where the plan was silent
+
+- **Silence:** `transcribe()` returns `""` as in the contract, and Dost then says "I didn't
+  hear anything" (confused face, double beep, rule `nothing_heard`). The screen shows
+  "Didn't hear anything", because the full sentence is one character too long for it.
+- **Which mic:** `voice.mic` in `config.yaml` (`dost` or `laptop`) sets what touching the
+  pad records from. This is the backup if Dost's own mic is noisy or dead.
+- **Response time** starts when the recording ends. Dost sends sound while recording, so
+  that is when the last byte arrives. For `/infer/audio` it starts after the upload.
+- **Failed voice** (no mic, Whisper error): Dost asks you to repeat and the reason is
+  logged in `interactions.error`.
+- **Hum:** everything below 80 Hz and narrow bands at 100 and 150 Hz are removed (50 Hz
+  mains). "Almost silent" is `stt.silence_rms` in `config.yaml`.
+- **`POST /listen`** takes an optional `{"mic": "dost" | "laptop", "sec": 1-5}`. It answers
+  at once; the result appears in `/state` and `/history`.
+- **`POST /infer/audio`** takes the WAV as a form upload named `file`, 10 MB at most.
+- **Dost unplugged:** typed and audio commands still answer, with
+  `"error": "Dost not connected"`. `/listen` gives 503.
+- **`GET /health`** also gives the database path, so the dashboard reads the right file
+  when the .exe is running. `"degraded"` means Dost or the speech model is missing.
+- **Addresses:** API on 127.0.0.1:8000 (`api` in `config.yaml`), dashboard on localhost.
+  Neither can be reached from other computers.
+- **Chart 1** is two charts with one time axis each, because °C and % are different scales.
+  It shows the last day of readings as one point a minute.
+- **Files made while running:** `data/weather.json` and `data/error.log`, both ignored by
+  Git.
+- **Sample clips** in `api/samples` are made with a text-to-speech voice. They are not voice
+  recordings and must not be counted in the accuracy test.
+
+### Not tested on the real hardware
+
+No board was connected. Still to check: firmware upload, finding the port, touch → clip →
+answer with Dost's own mic, mic volume, unplug and replug, and response time. Without a
+board the program starts, reports "disconnected" and keeps trying.
+
+### Known issues
+
+- Whisper can hear words in background talk or noise, and noisy clips can take longer than
+  4 seconds (one took 6.8 s). If that happens often, raise `stt.silence_rms` or switch
+  `stt.model` to `tiny.en`.
+- The laptop mic also hears the laptop speaking. Wait until it has finished.
+- "Dost" is sometimes heard as "dust". The command is still understood.
+- Typed commands sent during a 3-second recording may log "no ack from Dost", because the
+  real device does not read commands while it records.
+- A weather command can take up to 3 seconds longer when the service is slow.
+
+### Still to do by hand
+
+1. Upload the firmware and do the hardware checks above.
+2. Calibrate `room.dark_light`, `TOUCH_THRESHOLD` and `AUDIO_SHIFT`.
+3. Add the wiring photo to `README.md`.
+4. Record the 60 voice clips (`tests/voice_set/`) and measure the section 10 targets.
+5. Try the .exe on a second laptop.
