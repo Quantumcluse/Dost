@@ -143,10 +143,65 @@ def live_tab():
 
 
 # ---------------------------------------------------------------------------
+# Controls
+# ---------------------------------------------------------------------------
+
+def csv(table: str) -> bytes:
+    # the BOM makes Excel read the degree sign correctly
+    return query(f"SELECT * FROM {table} ORDER BY id").to_csv(index=False).encode("utf-8-sig")
+
+
+def listen(mic: str, name: str):
+    _, error = api_post("/listen", {"mic": mic, "sec": CFG["voice"]["listen_s"]})
+    if error:
+        st.error(error)
+    else:
+        st.success(f"Listening on {name}. Speak now; the answer appears on the Live tab.")
+
+
+def controls_tab():
+    st.subheader("Type a command")
+    with st.form("command", clear_on_submit=True):
+        text = st.text_input("Command", placeholder="What is 12 times 7?", max_chars=500)
+        sent = st.form_submit_button("Send")
+    if sent and text.strip():
+        reply, error = api_post("/infer/text", {"text": text})
+        if error:
+            st.error(error)
+        else:
+            st.success(f"{reply['say'] or reply['text']}  \n"
+                       f"{reply['command']} · confidence {reply['confidence']:.2f} · "
+                       f"face {reply['face']}")
+            if reply["error"]:
+                st.warning(reply["error"])
+    elif sent:
+        st.warning("Type a command first.")
+
+    st.subheader("Listen")
+    dost, laptop = st.columns(2)
+    if dost.button("Listen: Dost mic", width="stretch"):
+        listen("dost", "Dost's mic")
+    if laptop.button("Listen: laptop mic", width="stretch"):
+        listen("laptop", "the laptop mic")
+
+    st.subheader("Export CSV")
+    if not db_path().is_file():
+        st.info("No database yet. It is made when the Dost program first runs.")
+        return
+    commands, readings = st.columns(2)
+    commands.download_button("Export CSV: commands", lambda: csv("interactions"),
+                             "interactions.csv", "text/csv", width="stretch")
+    readings.download_button("Export CSV: readings", lambda: csv("sensor_readings"),
+                             "sensor_readings.csv", "text/csv", width="stretch")
+
+
+# ---------------------------------------------------------------------------
 
 st.set_page_config(page_title="Dost", layout="wide")
 st.title("Dost")
 status_bar()
-live, = st.tabs(["Live"])
+live, controls = st.tabs(["Live", "Controls"])
 with live:
     live_tab()
+with controls:
+    controls_tab()
