@@ -1,0 +1,36 @@
+# All tunable numbers for the laptop program. Change these, not the code.
+
+intent:
+  model: all-MiniLM-L6-v2      # name, or a local folder path with the model
+  confidence_min: 0.45         # below this Dost asks you to repeat
+
+room:
+  hot_c: 28                    # room above this is "hot"
+  humid_pct: 70                # room above this is "humid"
+  dark_light: 800              # LDR value below this is "dark" (0-4095, higher = brighter)
+
+weather:
+  inside_outside_diff_c: 5     # mention inside vs outside if they differ by more than this
+
+idle:
+  sleep_after_s: 120           # no command for this long in a dark room: fall asleep
+
+led:
+  "off":  [0, 0, 0]          # quoted: plain off means false in YAML
+  green:  [0, 200, 0]
+  orange: [255, 100, 0]
+  red:    [255, 0, 0]
+  dim:    [20, 20, 20]
+
+link:
+  baud: 921600
+  reconnect_s: 1               # try to reopen the port this often
+  ping_s: 2                    # "still here" message to Dost
+  ack_timeout_s: 3             # how long to wait for Dost's ack
+  temp_min: -10                # readings outside these are skipped
+  temp_max: 60
+  hum_min: 0
+  hum_max: 100
+
+db:
+  path: data/dost.db           # relative to the repo folder
