@@ -38,7 +38,7 @@ ARGS = parser.parse_args()
 def api_get(path: str):
     """The reply, or None if the Dost program can't be reached."""
     try:
-        r = requests.get(API + path, timeout=2)
+        r = requests.get(API + path, timeout=(0.3, 2))   # connect, read
         r.raise_for_status()
         return r.json()
     except (requests.RequestException, ValueError):
@@ -60,6 +60,7 @@ def api_post(path: str, body: dict) -> tuple[dict | None, str | None]:
     return r.json(), None
 
 
+@st.cache_data(ttl=5, show_spinner=False)
 def db_path() -> Path:
     if ARGS.db:
         return ARGS.db
@@ -216,7 +217,7 @@ def line(df: pd.DataFrame, column: str, title: str, color: str) -> alt.Chart:
 
 def bars(df: pd.DataFrame, name: str, amount: str, title: str, fmt: str) -> alt.LayerChart:
     base = alt.Chart(df, height=alt.Step(34)).encode(
-        x=alt.X(f"{amount}:Q", title=title, axis=alt.Axis(tickCount=5, format=fmt)),
+        x=alt.X(f"{amount}:Q", title=title, axis=alt.Axis(tickCount=5, format="~g")),
         y=alt.Y(f"{name}:N", title=None, sort="-x"),
         tooltip=[alt.Tooltip(f"{name}:N", title="Name"),
                  alt.Tooltip(f"{amount}:Q", title=title, format=fmt)],
