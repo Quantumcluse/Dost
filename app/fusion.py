@@ -1,0 +1,215 @@
+"""Decision rules (plan section 9.2).
+
+Combine what the AI understood with the room readings. Rules are checked from top
+to bottom and the first match wins. All numbers come from config.yaml.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+
+from app.math_solver import ERROR_TEXT as MATH_ERROR
+
+
+@dataclass
+class Decision:
+    face: str
+    text: str = ""
+    servo: str | None = None
+    buzz: str = "none"
+    led: list[int] | None = None
+    rule: str = ""
+    reason: str = ""     # why, for the dashboard
+    say: str = ""        # what the laptop reads aloud
+
+    def to_message(self) -> dict:
+        """React message for Dost (without id; the link adds it)."""
+        msg = {"face": self.face, "text": self.text, "buzz": self.buzz}
+        if self.servo is not None:
+            msg["servo"] = self.servo
+        if self.led is not None:
+            msg["led"] = list(self.led)
+        return msg
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+# ---------------------------------------------------------------------------
+# Room helpers
+# ---------------------------------------------------------------------------
+
+def _get(reading: dict | None, key: str):
+    return None if not reading else reading.get(key)
+
+
+def is_hot(reading, cfg) -> bool:
+    t = _get(reading, "temp")
+    return t is not None and t > cfg["room"]["hot_c"]
+
+
+def is_humid(reading, cfg) -> bool:
+    h = _get(reading, "hum")
+    return h is not None and h > cfg["room"]["humid_pct"]
+
+
+def is_dark(reading, cfg) -> bool:
+    light = _get(reading, "light")
+    return light is not None and light < cfg["room"]["dark_light"]
+
+
+def _led(cfg, name: str) -> list[int]:
+    return list(cfg["led"][name])
+
+
+# ---------------------------------------------------------------------------
+# Weather helpers
+# ---------------------------------------------------------------------------
+
+def weather_face(weather: dict, cfg) -> str:
+    """Face that matches the weather outside (WMO weather codes)."""
+    temp = weather.get("temp")
+    if temp is not None and temp > cfg["room"]["hot_c"]:
+        return "hot"
+    code = weather.get("code")
+    if code is None:
+        return "neutral"
+    if code <= 1:
+        return "happy"       # clear, mainly clear
+    if code <= 48:
+        return "neutral"     # cloudy, fog
+    return "sad"             # drizzle, rain, snow, storms
+
+
+def _weather_words(weather: dict, reading, cfg) -> tuple[str, str]:
+    """-> (screen text, spoken sentence)"""
+    desc = weather.get("desc") or "Weather"
+    out = weather.get("temp")
+    text = f"{desc} {out:.0f}°C" if out is not None else desc
+    say = f"It's {desc.lower()}"
+    if out is not None:
+        say += f" and {out:.0f} degrees outside"
+    say += "."
+
+    inside = _get(reading, "temp")
+    if inside is not None and out is not None:
+        diff = inside - out
+        if abs(diff) > cfg["weather"]["inside_outside_diff_c"]:
+            which = "warmer" if diff > 0 else "colder"
+            say += f" It's {abs(diff):.0f}° {which} inside."
+    if weather.get("cached"):
+        say += f" This is from {weather.get('age_min', 0):.0f} minutes ago."
+    return text, say
+
+
+def _spoken_math(answer: str) -> str:
+    for sym, word in ((" x ", " times "), (" / ", " divided by "),
+                      (" + ", " plus "), (" - ", " minus "), (" = ", " is ")):
+        answer = answer.replace(sym, word)
+    return answer
+
+
+# ---------------------------------------------------------------------------
+# The rules
+# ---------------------------------------------------------------------------
+
+def decide(command: str, confidence: float, answer, reading: dict | None,
+           cfg: dict, weather: dict | None = None) -> Decision:
+    """command/confidence/answer from intent.understand(), reading from Dost,
+    weather from weather.get_weather() (only needed for "weather")."""
+    off = _led(cfg, "off")
+
+    # 1. Confidence too low (or not a command Dost knows)
+    if confidence < cfg["intent"]["confidence_min"] or command == "unknown":
+        return Decision(
+            face="confused", buzz="double", led=off,
+            text="Say that again?", say="Can you say that again?",
+            rule="low_confidence",
+            reason="not a command Dost knows" if command == "unknown" else
+                   f"{command} at confidence {confidence:.2f} "
+                   f"(need {cfg['intent']['confidence_min']})",
+        )
+
+    # 2. Math, right answer / 3. Math, error
+    if command == "math":
+        if answer and answer != MATH_ERROR:
+            return Decision(face="happy", buzz="short", servo="nod", led=off,
+                            text=answer, say=_spoken_math(answer),
+                            rule="math_ok", reason="math solved")
+        return Decision(face="confused", buzz="double", led=off,
+                        text=MATH_ERROR, say="Sorry, I can't do that.",
+                        rule="math_error", reason="the sum could not be worked out")
+
+    # 4. Weather (the room-above-28 case is more specific, so it is checked first)
+    if command == "weather":
+        if not weather:
+            return Decision(face="confused", buzz="double", led=off,
+                            text="No weather", say="Sorry, I can't get the weather.",
+                            rule="weather_unavailable", reason="no weather data")
+        text, say = _weather_words(weather, reading, cfg)
+        if is_hot(reading, cfg):
+            return Decision(face="hot", led=_led(cfg, "red"), text=text, say=say,
+                            rule="weather_room_hot",
+                            reason=f"room is {reading['temp']}°C, above {cfg['room']['hot_c']}°C")
+        face = weather_face(weather, cfg)
+        return Decision(face=face, led=off, text=text, say=say, rule="weather",
+                        reason=f"outside is {weather.get('desc')} (code {weather.get('code')}) -> {face}")
+
+    # 5. Emotion ("be sad"): hot room makes it hot, dark room makes it sleepy
+    if command == "emotion":
+        asked = answer or "neutral"
+        if is_hot(reading, cfg):
+            return Decision(face="hot", led=off, text="Too hot!",
+                            say=f"It's too hot in here to be {asked}.",
+                            rule="emotion_hot",
+                            reason=f"room is {reading['temp']}°C, above {cfg['room']['hot_c']}°C, "
+                                   f"so hot instead of {asked}")
+        if is_dark(reading, cfg):
+            return Decision(face="sleepy", led=off, text="So dark...",
+                            say=f"It's too dark to be {asked}. I'm sleepy.",
+                            rule="emotion_dark",
+                            reason=f"room is dark (light {reading['light']} < "
+                                   f"{cfg['room']['dark_light']}), so sleepy instead of {asked}")
+        return Decision(face=asked, led=off, text="", say=f"Okay, I'm {asked}.",
+                        rule="emotion", reason=f"asked to be {asked}")
+
+    # 6. Room status
+    if command == "room_status":
+        temp, hum, light = (_get(reading, k) for k in ("temp", "hum", "light"))
+        if temp is None or hum is None:
+            return Decision(face="confused", buzz="double", led=off,
+                            text="No readings yet", say="I don't have any room readings yet.",
+                            rule="room_no_data", reason="no sensor readings")
+        bright = "dark" if is_dark(reading, cfg) else "bright"
+        text = f"{temp:.1f}°C {hum:.0f}% {bright}"
+        say = f"It's {temp:.1f} degrees with {hum:.0f} percent humidity, and the room is {bright}."
+        if is_hot(reading, cfg):
+            return Decision(face="hot", led=_led(cfg, "red"), text=text, say=say,
+                            rule="room_hot", reason=f"{temp}°C is above {cfg['room']['hot_c']}°C")
+        if is_humid(reading, cfg):
+            return Decision(face="neutral", led=_led(cfg, "orange"), text=text, say=say,
+                            rule="room_humid", reason=f"{hum}% is above {cfg['room']['humid_pct']}%")
+        return Decision(face="happy", led=_led(cfg, "green"), text=text, say=say,
+                        rule="room_comfy", reason="temperature and humidity are comfy")
+
+    # 7. Greeting, dark room / 8. Greeting, normal room
+    if command == "greeting":
+        if is_dark(reading, cfg):
+            return Decision(face="sleepy", led=_led(cfg, "dim"), buzz="none",
+                            text="Hi :)", say="Hi. It's a bit dark in here.",
+                            rule="greeting_dark",
+                            reason=f"room is dark (light {reading['light']} < {cfg['room']['dark_light']})")
+        return Decision(face="happy", servo="nod", buzz="short", led=off,
+                        text="Hi!", say="Hi! Nice to see you.",
+                        rule="greeting", reason="normal room")
+
+    return Decision(face="neutral", led=off, rule="default", reason=f"no rule for {command}")
+
+
+def idle_decision(seconds_since_command: float, reading: dict | None, cfg: dict) -> Decision | None:
+    """No command for 2 min in a dark room: falls asleep (sleepy face, light off)."""
+    if seconds_since_command >= cfg["idle"]["sleep_after_s"] and is_dark(reading, cfg):
+        return Decision(face="sleepy", led=_led(cfg, "off"), text="", buzz="none",
+                        rule="idle_asleep",
+                        reason=f"no command for {cfg['idle']['sleep_after_s']} s and the room is dark")
+    return None
