@@ -1,0 +1,162 @@
+# Dost contracts
+
+These are the three places where our work meets (plan, section 2). Do not change
+anything here without all three of us agreeing.
+
+| Meeting point | Between | Section |
+|---|---|---|
+| Dost ↔ laptop messages | Maryum and Hadi | 1 |
+| AI functions | Hadi and Saad | 2 |
+| API and database | Hadi and Saad | 3 and 4 |
+
+---
+
+## 1. Messages between Dost and the laptop
+
+- USB serial at **921600 baud**.
+- Each message is **one line of JSON** ending in `\n`.
+- The only exception is the sound clip: its JSON line is followed straight away by
+  exactly `bytes` raw bytes of sound.
+
+### Dost → laptop
+
+| Message | Example | Sent when |
+|---|---|---|
+| Reading | `{"t":"s","temp":24.6,"hum":41.2,"light":2310,"ok":true}` | Every second |
+| Touched | `{"t":"touch"}` | The pad is touched |
+| Sound clip | `{"t":"audio","rate":16000,"bytes":96000}` | Right before the raw sound bytes |
+| Done | `{"t":"ack","id":42}` | Command 42 is now showing |
+| Started | `{"t":"boot"}` | After power-on |
+
+Details:
+
+- **Reading:** `temp` in °C, `hum` in %, `light` is the raw LDR value 0–4095
+  (higher = brighter). If the DHT22 read fails, `ok` is `false` and `temp` / `hum`
+  are `null`. The laptop skips temperature outside −10 to 60 °C and humidity
+  outside 0 to 100 % and keeps the last good value.
+- **Sound clip:** raw 16-bit signed little-endian mono PCM at `rate` samples a second.
+  `bytes` = seconds × rate × 2 (3 s → 96000). Dost sends no other messages until
+  all the bytes are sent.
+
+### Laptop → Dost
+
+| Message | Example | Sent when |
+|---|---|---|
+| React | `{"id":42,"face":"happy","text":"84","servo":"nod","buzz":"short","led":[0,200,0]}` | After each decision |
+| Listen | `{"id":43,"cmd":"listen","sec":3}` | To start recording |
+| Still here | `{"cmd":"ping"}` | Every 2 seconds |
+
+### Allowed values
+
+- `face`: `happy`, `sad`, `sleepy`, `confused`, `hot`, `neutral`, `listening`, `offline`
+- `servo`: `nod`, `shake`, `tilt`, `rest`, or an angle from 0 to 180
+  (the current hardware has no servo: Dost accepts this field and ignores it)
+- `buzz`: `short`, `double`, `alert`, `none`
+- `led`: `[r, g, b]`, each 0–255
+- `text`: one short line for the screen (about 21 characters fit)
+
+In a React message, every field except `id` is optional. A missing field leaves that
+part of Dost unchanged; send `"text":""` to clear the text line.
+
+### What Dost does on its own
+
+1. Power on: shows "DOST" for 1 second, then a neutral face, and sends `{"t":"boot"}`.
+2. Laptop silent for 10 s: offline face and a dim blue light, until a message arrives.
+3. Pad touched: sends `{"t":"touch"}`, then ignores more touches for 3 seconds.
+4. Unknown command or face: shows neutral. It never crashes.
+5. Sends `{"t":"ack","id":N}` once the face for command N is on screen. For Listen, the
+   ack is sent when the listening face is shown, before recording starts.
+
+---
+
+## 2. AI functions
+
+Only plain Python values pass between the two halves.
+
+### Saad provides
+
+```python
+# app/stt.py
+def transcribe(audio) -> str:
+    """audio: path to a WAV file, or raw 16-bit mono PCM bytes at 16000 Hz.
+    Returns the words heard, or "" if the clip is almost silent."""
+
+# app/weather.py
+def get_weather() -> dict:
+    """Open-Meteo for Islamabad (33.68, 73.05), 3 s timeout, saved backup.
+    Returns:
+      {
+        "temp": float,      # outside temperature, °C
+        "code": int,        # WMO weather code from Open-Meteo
+        "desc": str,        # short words, e.g. "Clear", "Rain"
+        "time": str,        # ISO time of this answer
+        "cached": bool,     # True if this is the saved answer (no internet)
+        "age_min": float,   # how old the answer is, in minutes (0 if fresh)
+      }
+    Raises an exception only if there is no fresh answer and no saved one."""
+
+# app/speak.py
+def speak(text: str) -> None:
+    """Laptop reads the text aloud."""
+```
+
+### Hadi provides
+
+```python
+# app/intent.py
+def understand(text: str) -> tuple[str, float, str | None]:
+    """Returns (command, confidence, answer).
+    command:    "weather" | "math" | "emotion" | "room_status" | "greeting" | "unknown"
+    confidence: 0.0–1.0 (closeness to the best example sentence)
+    answer:     math   -> e.g. "12 x 7 = 84", or "can't do that"
+                emotion -> the face asked for, e.g. "happy" (None if not found)
+                others -> None"""
+```
+
+---
+
+## 3. Database (SQLite, `data/dost.db`, WAL mode)
+
+```sql
+CREATE TABLE sensor_readings (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts      TEXT NOT NULL,     -- local time, ISO 8601, e.g. 2026-12-15T17:20:01.123
+    temp    REAL,              -- °C
+    hum     REAL,              -- %
+    light   INTEGER            -- raw LDR value 0-4095
+);
+
+CREATE TABLE interactions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts          TEXT NOT NULL, -- local time, ISO 8601
+    source      TEXT,          -- "typed", "dost_mic", "laptop_mic", "api"
+    heard       TEXT,          -- words heard / typed
+    command     TEXT,          -- command type
+    confidence  REAL,
+    answer      TEXT,
+    rule        TEXT,          -- decision rule used
+    face        TEXT,
+    response_ms REAL,          -- end of speech (or command received) to Dost's ack
+    error       TEXT
+);
+```
+
+One `sensor_readings` row a second. WAL mode is on so the dashboard can read while
+the app writes.
+
+---
+
+## 4. API (FastAPI)
+
+| Address | What it does |
+|---|---|
+| `GET /health` | Is everything running and connected |
+| `POST /infer/text` | Typed command → command type, confidence, answer, face |
+| `POST /infer/audio` | WAV file → the same, plus the words heard |
+| `POST /decision` | Command type and readings → the decision only |
+| `GET /history` | Latest commands |
+| `GET /state` | Live readings, current face, LED, servo, connection |
+| `POST /listen` | Start recording |
+
+The automatic `/docs` page is shown in the demo. `api/client.py` sends 5 typed
+commands and 2 WAV files, then prints the replies.
