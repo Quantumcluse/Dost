@@ -288,7 +288,7 @@ class DostLink:
             self._fill()
             if len(self._buf) == before:
                 return None  # timeout, nothing new
-            if len(self._buf) > 65536:  # junk without newlines
+            if len(self._buf) > 65536 and b"\n" not in self._buf:  # junk without newlines
                 self._buf.clear()
         i = self._buf.index(b"\n")
         line = bytes(self._buf[:i])

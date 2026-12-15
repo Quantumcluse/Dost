@@ -201,6 +201,14 @@ def test_listen_sends_ack_then_sound_clip(rig):
     assert wait_for(lambda: len(ev["readings"]) > n)
 
 
+def test_full_clip_in_one_read_is_kept(rig):
+    sim, link, ev = rig
+    pcm = bytes(range(256)) * 375    # 96000 bytes, a 3 s clip
+    sim.send_raw(b'{"t":"audio","rate":16000,"bytes":96000}\n' + pcm)
+    assert wait_for(lambda: ev["audio"], 4)
+    assert ev["audio"][0] == (pcm, 16000)
+
+
 def test_servo_field_is_accepted(rig):
     sim, link, _ = rig
     cmd_id = link.send({"face": "happy", "servo": 45})
