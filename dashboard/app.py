@@ -13,6 +13,7 @@ import argparse
 import sqlite3
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 import requests
 import streamlit as st
@@ -196,12 +197,81 @@ def controls_tab():
 
 
 # ---------------------------------------------------------------------------
+# Analytics
+# ---------------------------------------------------------------------------
+
+BLUE, ORANGE = "#257de0", "#f47230"
+
+
+def line(df: pd.DataFrame, column: str, title: str, color: str) -> alt.Chart:
+    # one unit of room above and below, so sensor noise doesn't look like a trend
+    scale = alt.Scale(domain=[df[column].min() - 1, df[column].max() + 1])
+    return alt.Chart(df, height=180).mark_line(color=color, strokeWidth=2).encode(
+        x=alt.X("time:T", title=None, axis=alt.Axis(format="%H:%M", tickCount=8)),
+        y=alt.Y(f"{column}:Q", title=title, scale=scale),
+        tooltip=[alt.Tooltip("time:T", title="Time", format="%d %b %H:%M"),
+                 alt.Tooltip(f"{column}:Q", title=title, format=".1f")],
+    )
+
+
+def bars(df: pd.DataFrame, name: str, amount: str, title: str, fmt: str) -> alt.LayerChart:
+    base = alt.Chart(df, height=alt.Step(34)).encode(
+        x=alt.X(f"{amount}:Q", title=title, axis=alt.Axis(tickCount=5, format=fmt)),
+        y=alt.Y(f"{name}:N", title=None, sort="-x"),
+        tooltip=[alt.Tooltip(f"{name}:N", title="Name"),
+                 alt.Tooltip(f"{amount}:Q", title=title, format=fmt)],
+    )
+    return (base.mark_bar(color=BLUE, size=20, cornerRadiusEnd=4)
+            + base.mark_text(align="left", dx=5, color="gray").encode(
+                text=alt.Text(f"{amount}:Q", format=fmt)))
+
+
+def draw(title: str, df: pd.DataFrame, make):
+    st.subheader(title)
+    if df.empty:
+        st.info("No data yet.")
+    else:
+        st.altair_chart(make(df), width="stretch")
+
+
+@st.fragment(run_every=REFRESH_S)
+def analytics_tab():
+    # one point a minute, from the last day of readings (one row a second)
+    room = query("""SELECT substr(ts, 1, 16) AS time, avg(temp) AS temp, avg(hum) AS hum
+                    FROM sensor_readings
+                    WHERE id > (SELECT max(id) FROM sensor_readings) - 86400
+                    GROUP BY 1 ORDER BY 1""")
+    if not room.empty:
+        room["time"] = pd.to_datetime(room["time"])
+    draw("1. Temperature and humidity over time", room, lambda df: alt.vconcat(
+        line(df, "temp", "Temperature (°C)", BLUE), line(df, "hum", "Humidity (%)", ORANGE)))
+
+    left, right = st.columns(2)
+    with left:
+        draw("2. Commands by type",
+             query("""SELECT command, count(*) AS n FROM interactions
+                      WHERE command IS NOT NULL GROUP BY command"""),
+             lambda df: bars(df, "command", "n", "Commands", "d"))
+    with right:
+        draw("3. Faces shown",
+             query("""SELECT face, count(*) AS n FROM interactions
+                      WHERE face IS NOT NULL GROUP BY face"""),
+             lambda df: bars(df, "face", "n", "Times shown", "d"))
+    draw("4. Average response time by type",
+         query("""SELECT command, avg(response_ms) / 1000 AS seconds FROM interactions
+                  WHERE response_ms IS NOT NULL AND command IS NOT NULL GROUP BY command"""),
+         lambda df: bars(df, "command", "seconds", "Seconds", ".2f"))
+
+
+# ---------------------------------------------------------------------------
 
 st.set_page_config(page_title="Dost", layout="wide")
 st.title("Dost")
 status_bar()
-live, controls = st.tabs(["Live", "Controls"])
+live, controls, analytics = st.tabs(["Live", "Controls", "Analytics"])
 with live:
     live_tab()
 with controls:
     controls_tab()
+with analytics:
+    analytics_tab()
