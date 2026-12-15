@@ -5,8 +5,8 @@ the database.
     python app/main.py --sim      # fake Dost
     python app/main.py --port COM5
 
-For now commands are typed. Voice (touch -> listen -> transcribe) is wired in
-Part 2; see docs/HANDOFF.md.
+Commands are typed here or spoken: touch the pad -> Dost records -> the clip comes
+over USB -> transcribe -> understand -> decision rules -> React message -> speak.
 """
 
 from __future__ import annotations
@@ -18,7 +18,10 @@ import threading
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):
+    ROOT = Path(sys.executable).resolve().parent    # the .exe folder
+else:
+    ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -35,13 +38,20 @@ def load_config(path: str | Path = APP_DIR / "config.yaml") -> dict:
         return yaml.safe_load(f)
 
 
+def model_path(name: str) -> str:
+    """A copy in the models folder (next to the .exe) wins over a download."""
+    local = ROOT / "models" / name
+    return str(local) if local.exists() else name
+
+
 class Core:
-    """Everything the program does. The API (Part 2) wraps this same object."""
+    """Everything the program does. The API wraps this same object."""
 
     def __init__(self, cfg: dict, sim: bool = False, port: str | None = None,
                  db_path: str | Path | None = None):
         self.cfg = cfg
         self.db = db.Database(db_path or ROOT / cfg["db"]["path"])
+        weather.saved_path = self.db.path.parent / "weather.json"
 
         self.sim = simulator.FakeSerial() if sim else None
         lc = cfg["link"]
@@ -60,17 +70,25 @@ class Core:
 
         log.info("loading the intent model...")
         t = time.monotonic()
-        intent.load(APP_DIR / "intents.yaml", cfg["intent"]["model"])
+        intent.load(APP_DIR / "intents.yaml", model_path(cfg["intent"]["model"]))
         log.info("intent model ready in %.1f s", time.monotonic() - t)
 
+        log.info("loading the speech model...")
+        t = time.monotonic()
+        try:
+            stt.load(model_path(cfg["stt"]["model"]), cfg["stt"]["silence_rms"])
+            log.info("speech model ready in %.1f s", time.monotonic() - t)
+        except Exception as e:  # noqa: BLE001 - typed commands still work
+            log.error("speech model not loaded, voice is off: %s", e)
+
         self._cmd_lock = threading.Lock()   # one command at a time
+        self._mic_lock = threading.Lock()   # one laptop mic recording at a time
         self._stop = threading.Event()
         self._idle_thread: threading.Thread | None = None
         self.last_command_at = time.monotonic()
         self.asleep = False
         self.last_decision: fusion.Decision | None = None
         self.last_result: dict | None = None
-        self._warned: set[str] = set()
 
     # ----- start / stop -----
 
@@ -98,25 +116,25 @@ class Core:
         log.info("Dost started")
 
     def _on_touch(self):
-        # PART 2: send {"cmd":"listen","sec":3} here (self.listen()).
-        log.info("pad touched (voice is wired in Part 2)")
+        voice = self.cfg["voice"]
+        log.info("pad touched, listening on the %s mic", voice["mic"])
+        if voice["mic"] == "laptop":
+            self.listen_laptop(voice["listen_s"])
+        else:
+            self.listen(voice["listen_s"])
 
     def _on_audio(self, pcm: bytes, rate: int):
-        # PART 2: transcribe and call self.handle_text(words, source="dost_mic", t0=...).
-        log.info("sound clip received: %d bytes at %d Hz (voice is wired in Part 2)", len(pcm), rate)
+        t0 = time.monotonic()   # Dost sends while it records, so this is the end of speech
+        log.info("sound clip received: %d bytes at %d Hz", len(pcm), rate)
+        # on its own thread: the reader must stay free to receive the ack
+        threading.Thread(target=self.handle_audio, args=(pcm, "dost_mic", t0),
+                         name="dost-voice", daemon=True).start()
 
-    # ----- Part 2 pieces, called safely -----
-
-    def _warn_once(self, key: str, msg: str):
-        if key not in self._warned:
-            self._warned.add(key)
-            log.warning(msg)
+    # ----- voice and weather, called safely -----
 
     def get_weather(self) -> dict | None:
         try:
             return weather.get_weather()
-        except NotImplementedError:
-            self._warn_once("weather", "weather.get_weather() not built yet (Part 2)")
         except Exception as e:  # noqa: BLE001
             log.warning("weather failed: %s", e)
         return None
@@ -128,8 +146,6 @@ class Core:
         def run():
             try:
                 speak.speak(text)
-            except NotImplementedError:
-                self._warn_once("speak", "speak.speak() not built yet (Part 2)")
             except Exception as e:  # noqa: BLE001
                 log.warning("speak failed: %s", e)
 
@@ -138,8 +154,6 @@ class Core:
     def transcribe(self, audio) -> str | None:
         try:
             return stt.transcribe(audio)
-        except NotImplementedError:
-            self._warn_once("stt", "stt.transcribe() not built yet (Part 2)")
         except Exception as e:  # noqa: BLE001
             log.warning("transcribe failed: %s", e)
         return None
@@ -148,6 +162,30 @@ class Core:
         """Asks Dost to record. The clip arrives in _on_audio."""
         return self.link.send({"cmd": "listen", "sec": sec})
 
+    def listen_laptop(self, sec: int = 3) -> bool:
+        """Records from the laptop mic in the background. False if it is already
+        recording."""
+        if not self._mic_lock.acquire(blocking=False):
+            return False
+
+        def run():
+            try:
+                self.link.send({"face": "listening"})
+                pcm = stt.record_laptop_mic(sec)
+            except Exception as e:  # noqa: BLE001 - no mic, mic in use, ...
+                log.warning("laptop mic failed: %s", e)
+                pcm = None
+            finally:
+                self._mic_lock.release()
+            t0 = time.monotonic()
+            if pcm is None:
+                self._no_words("laptop_mic", t0, "laptop mic failed")
+            else:
+                self.handle_audio(pcm, "laptop_mic", t0)
+
+        threading.Thread(target=run, name="dost-laptop-mic", daemon=True).start()
+        return True
+
     # ----- commands -----
 
     def handle_text(self, text: str, source: str = "typed", t0: float | None = None) -> dict:
@@ -155,50 +193,77 @@ class Core:
         of speech (or now, for typed commands)."""
         t0 = t0 if t0 is not None else time.monotonic()
         with self._cmd_lock:
-            error = None
             command, confidence, answer = intent.understand(text)
             wx = self.get_weather() if command == "weather" else None
             reading = self.link.last_reading
             decision = fusion.decide(command, confidence, answer, reading, self.cfg, weather=wx)
-
-            response_ms = None
-            if self.link.connected:
-                cmd_id = self.link.send(decision.to_message())
-                acked = self.link.wait_ack(cmd_id, self.cfg["link"]["ack_timeout_s"])
-                if acked is None:
-                    error = "no ack from Dost"
-                else:
-                    response_ms = round((acked - t0) * 1000, 1)
-            else:
-                error = "Dost not connected"
-
-            self.last_decision = decision
-            self.last_command_at = time.monotonic()
-            self.asleep = False
-
-            self.db.insert_interaction(
-                source=source, heard=text, command=command, confidence=round(confidence, 3),
-                answer=decision.say or decision.text, rule=decision.rule, face=decision.face,
-                response_ms=response_ms, error=error,
-            )
-            result = {
-                "heard": text,
-                "command": command,
-                "confidence": confidence,
-                "answer": answer,
-                "face": decision.face,
-                "text": decision.text,
-                "say": decision.say,
-                "rule": decision.rule,
-                "reason": decision.reason,
-                "led": decision.led,
-                "servo": decision.servo,
-                "buzz": decision.buzz,
-                "response_ms": response_ms,
-                "error": error,
-            }
-            self.last_result = result
+            result = self._react(decision, text, source, t0, command, confidence, answer)
         self.say(decision.say)
+        return result
+
+    def handle_audio(self, audio, source: str, t0: float | None = None) -> dict:
+        """Sound clip -> words -> handle_text(). t0 is the end of speech."""
+        t0 = t0 if t0 is not None else time.monotonic()
+        words = self.transcribe(audio)
+        if words is None:
+            return self._no_words(source, t0, "speech-to-text failed")
+        if not words:
+            return self._no_words(source, t0)
+        log.info("heard: %s", words)
+        return self.handle_text(words, source=source, t0=t0)
+
+    def _no_words(self, source: str, t0: float, error: str | None = None) -> dict:
+        """A clip without words: says so, or asks to repeat if something failed."""
+        with self._cmd_lock:
+            if error:
+                decision = fusion.decide("unknown", 0.0, None, self.link.last_reading, self.cfg)
+                decision.reason = error
+            else:
+                decision = fusion.nothing_heard(self.cfg)
+            result = self._react(decision, "", source, t0, "unknown", 0.0, None, error)
+        self.say(decision.say)
+        return result
+
+    def _react(self, decision: fusion.Decision, text: str, source: str, t0: float,
+               command: str, confidence: float, answer, error: str | None = None) -> dict:
+        """Sends the decision to Dost, waits for the ack and logs it. Needs _cmd_lock."""
+        response_ms = None
+        if self.link.connected:
+            cmd_id = self.link.send(decision.to_message())
+            acked = self.link.wait_ack(cmd_id, self.cfg["link"]["ack_timeout_s"])
+            if acked is None:
+                error = error or "no ack from Dost"
+            else:
+                response_ms = round((acked - t0) * 1000, 1)
+        else:
+            error = error or "Dost not connected"
+
+        self.last_decision = decision
+        self.last_command_at = time.monotonic()
+        self.asleep = False
+
+        self.db.insert_interaction(
+            source=source, heard=text, command=command, confidence=round(confidence, 3),
+            answer=decision.say or decision.text, rule=decision.rule, face=decision.face,
+            response_ms=response_ms, error=error,
+        )
+        result = {
+            "heard": text,
+            "command": command,
+            "confidence": confidence,
+            "answer": answer,
+            "face": decision.face,
+            "text": decision.text,
+            "say": decision.say,
+            "rule": decision.rule,
+            "reason": decision.reason,
+            "led": decision.led,
+            "servo": decision.servo,
+            "buzz": decision.buzz,
+            "response_ms": response_ms,
+            "error": error,
+        }
+        self.last_result = result
         return result
 
     def _idle_loop(self):
@@ -216,7 +281,7 @@ class Core:
                 self.db.insert_interaction(source="idle", rule=decision.rule, face=decision.face)
             log.info("fell asleep: %s", decision.reason)
 
-    # ----- state (for /state in Part 2) -----
+    # ----- state (for /state) -----
 
     def state(self) -> dict:
         d = self.last_decision
@@ -244,6 +309,12 @@ def main(argv=None):
 
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    (ROOT / "data").mkdir(exist_ok=True)
+    errors = logging.FileHandler(ROOT / "data" / "error.log", encoding="utf-8")
+    errors.setLevel(logging.WARNING)
+    errors.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    logging.getLogger().addHandler(errors)
 
     core = Core(load_config(), sim=args.sim, port=args.port, db_path=args.db)
     core.start()

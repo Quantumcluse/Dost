@@ -14,5 +14,6 @@ build/work/
 # runtime database and SQLite side files (data/sample.db is kept)
 data/dost.db
 data/weather.json
+data/error.log
 *.db-wal
 *.db-shm

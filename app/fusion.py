@@ -206,6 +206,13 @@ def decide(command: str, confidence: float, answer, reading: dict | None,
     return Decision(face="neutral", led=off, rule="default", reason=f"no rule for {command}")
 
 
+def nothing_heard(cfg: dict) -> Decision:
+    """The voice clip was almost silent."""
+    return Decision(face="confused", buzz="double", led=_led(cfg, "off"),
+                    text="Didn't hear anything", say="I didn't hear anything",
+                    rule="nothing_heard", reason="the voice clip was almost silent")
+
+
 def idle_decision(seconds_since_command: float, reading: dict | None, cfg: dict) -> Decision | None:
     """No command for 2 min in a dark room: falls asleep (sleepy face, light off)."""
     if seconds_since_command >= cfg["idle"]["sleep_after_s"] and is_dark(reading, cfg):

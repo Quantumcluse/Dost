@@ -4,6 +4,15 @@ intent:
   model: all-MiniLM-L6-v2      # name, or a local folder path with the model
   confidence_min: 0.45         # below this Dost asks you to repeat
 
+stt:
+  model: base.en               # too slow? tiny.en
+  silence_rms: 0.003           # clips quieter than this (0-1) are "almost silent"
+
+voice:
+  mic: dost                    # touching the pad records from: dost, or laptop if
+                               # Dost's mic is noisy or dead
+  listen_s: 3                  # length of a recording (Dost allows 1-5)
+
 room:
   hot_c: 28                    # room above this is "hot"
   humid_pct: 70                # room above this is "humid"
