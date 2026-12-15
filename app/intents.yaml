@@ -1,0 +1,108 @@
+# Example sentences for each command type. The matcher picks the command whose
+# example is closest in meaning to what was said. Add more where commands get mixed up.
+
+weather:
+  - what's the weather
+  - what is the weather like today
+  - how is the weather outside
+  - is it raining outside
+  - will it rain today
+  - is it sunny outside
+  - what's the temperature outside
+  - how hot is it outside
+  - how cold is it outside today
+  - tell me the weather
+  - weather report please
+  - what's the forecast
+  - do I need an umbrella today
+  - is it cloudy outside
+  - what's it like outside
+  - weather in Islamabad
+  - give me the weather update
+  - is it windy outside
+
+math:
+  - what is 12 times 7
+  - what's 5 plus 3
+  - calculate 100 divided by 4
+  - what is 9 minus 2
+  - twelve times seven
+  - 20 plus 30 please
+  - what is 6 multiplied by 8
+  - how much is 15 plus 27
+  - solve 81 divided by 9
+  - what's 3 times 4
+  - 50 minus 10
+  - what is two plus two
+  - can you do some math
+  - work out 7 times 6
+  - what does 45 minus 12 equal
+  - compute 1000 divided by 8
+
+emotion:
+  - be happy
+  - be sad
+  - look sleepy
+  - act confused
+  - show me a happy face
+  - make a sad face
+  - look happy
+  - can you be sad
+  - pretend to be sleepy
+  - show me you're confused
+  - smile for me
+  - look hot
+  - be neutral
+  - make a sleepy face
+  - show me how you feel happy
+  - act sad
+  - give me a smile
+  - look confused
+
+room_status:
+  - how's the room
+  - what's the room temperature
+  - how hot is it in here
+  - how humid is the room
+  - is it dark in here
+  - room status
+  - check the room
+  - what's the temperature inside
+  - how is it in here
+  - tell me about the room
+  - is the room comfortable
+  - what's the humidity in here
+  - how bright is the room
+  - read the sensors
+  - what are the room conditions
+  - is it too warm in here
+
+greeting:
+  - hi dost
+  - hello
+  - hey dost
+  - good morning
+  - good evening
+  - hi there
+  - hello dost how are you
+  - hey buddy
+  - what's up dost
+  - good afternoon
+  - hi
+  - hey
+  - how are you doing
+  - nice to see you dost
+  - greetings
+  - yo dost
+
+unknown:
+  - play music
+  - set an alarm for seven
+  - call my mom
+  - open youtube
+  - turn on the lights
+  - send a message
+  - order a pizza
+  - what's on my calendar
+  - tell me a joke
+  - who won the match
