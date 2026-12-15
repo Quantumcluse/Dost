@@ -5,6 +5,7 @@ the database.
     python app/main.py --sim      # fake Dost
     python app/main.py --port COM5
 
+The API (api/server.py) runs inside this program, on http://127.0.0.1:8000.
 Commands are typed here or spoken: touch the pad -> Dost records -> the clip comes
 over USB -> transcribe -> understand -> decision rules -> React message -> speak.
 """
@@ -318,6 +319,9 @@ def main(argv=None):
 
     core = Core(load_config(), sim=args.sim, port=args.port, db_path=args.db)
     core.start()
+    from api import server
+
+    api = server.start(core, core.cfg["api"]["host"], core.cfg["api"]["port"])
     print("Type a command for Dost (or 'quit').")
     try:
         while True:
@@ -339,6 +343,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         pass
     finally:
+        api.should_exit = True
         core.stop()
 
 
