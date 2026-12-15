@@ -5,7 +5,13 @@ venv/
 .venv/
 __pycache__/
 *.pyc
+.pytest_cache/
 node_modules/
 dist/
-build/
+build/work/
 .DS_Store
+
+# runtime database and SQLite side files (data/sample.db is kept)
+data/dost.db
+*.db-wal
+*.db-shm

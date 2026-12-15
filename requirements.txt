@@ -1,0 +1,17 @@
+# Install CPU-only torch first:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch
+faster-whisper
+sentence-transformers
+pyserial
+fastapi
+uvicorn
+streamlit
+requests
+pyyaml
+sounddevice
+numpy
+pandas
+pyttsx3
+pytest
+pyinstaller
