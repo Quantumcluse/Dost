@@ -312,3 +312,14 @@ def test_light_sleep_and_wake(cfg):
 
 def test_idle_sleep_says_nap(cfg):
     assert idle_decision(cfg["idle"]["sleep_after_s"], DARK, cfg).text == "gonna take a nap..."
+
+
+def test_joke_answer_says_only_the_answer(cfg):
+    d = joke_answer(JOKE, cfg)
+    assert d.say == "No connection" and "ha" not in d.say.lower()
+
+
+def test_laugh_done_is_a_normal_face(cfg):
+    from app.fusion import laugh_done
+    d = laugh_done(cfg)
+    assert (d.face, d.text, d.rule) == ("neutral", "", "laugh_done")

@@ -234,8 +234,14 @@ def joke_question(joke: dict, cfg: dict) -> Decision:
 def joke_answer(joke: dict, cfg: dict) -> Decision:
     """The punchline under a laughing face."""
     return Decision(face="laugh", text=joke["a"], buzz="double", led=_led(cfg, "fun"),
-                    say=f"{joke['a']}! Ha ha ha!", rule="joke_answer",
+                    say=joke["a"], rule="joke_answer",
                     reason=f"the answer to: {joke['q']}")
+
+
+def laugh_done(cfg: dict) -> Decision:
+    """A few seconds after the punchline: back to a normal face."""
+    return Decision(face="neutral", text="", led=_led(cfg, "off"), buzz="none",
+                    rule="laugh_done", reason="finished laughing")
 
 
 MUSIC_PROBLEMS = {    # Spotify error code -> short text for the screen

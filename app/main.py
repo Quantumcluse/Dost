@@ -107,6 +107,7 @@ class Core:
         self._dark_since = time.monotonic()   # when it last changed
         self._dark_seen: bool | None = None   # the light Dost last reacted to
         self._awake_until: float | None = None
+        self._laugh_until: float | None = None
         self.last_decision: fusion.Decision | None = None
         self.last_result: dict | None = None
 
@@ -222,6 +223,7 @@ class Core:
                     (command in ("unknown", "joke") or confidence < 0.6):
                 # "what?" / "why?" / "I don't know" after a joke: the punchline
                 decision = fusion.joke_answer(self.pending_joke, self.cfg)
+                self._laugh_until = time.monotonic() + self.cfg["jokes"]["laugh_s"]
                 command, confidence, answer = "joke", 1.0, self.pending_joke["a"]
                 self.pending_joke = None
             else:
@@ -358,6 +360,16 @@ class Core:
         self.db.insert_interaction(source="idle", rule=decision.rule, face=decision.face)
         log.info("%s: %s", decision.rule, decision.reason)
 
+    def _check_laugh(self):
+        """A few seconds after the punchline, the laughing face goes back to normal
+        (unless something else has been shown since)."""
+        if self._laugh_until is None or time.monotonic() < self._laugh_until:
+            return
+        with self._cmd_lock:
+            self._laugh_until = None
+            if self.last_decision and self.last_decision.rule == "joke_answer":
+                self._idle_send(fusion.laugh_done(self.cfg), asleep=False)
+
     def _dark_for_a_while(self) -> bool:
         return bool(self._dark) and \
             time.monotonic() - self._dark_since >= self.cfg["idle"]["light_change_s"]
@@ -391,6 +403,7 @@ class Core:
                 log.exception("music check failed")
             if not self.link.connected:
                 continue
+            self._check_laugh()
             self._check_light()
             if self.asleep or self.music_playing:
                 continue

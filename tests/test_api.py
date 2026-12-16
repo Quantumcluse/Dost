@@ -398,3 +398,23 @@ def test_flicker_after_waking_does_not_send_dost_back_to_sleep(api, core, quick_
     core.sim.set_room(light=2300)
     time.sleep(quick_light["light_change_s"] + 1)
     assert not core.asleep and core.sim.face == "happy"
+
+
+def test_laugh_then_back_to_normal(api, core, monkeypatch):
+    monkeypatch.setitem(core.cfg["jokes"], "laugh_s", 1)
+    api.post("/infer/text", json={"text": "tell me a joke"})
+    t = time.monotonic()
+    d = api.post("/infer/text", json={"text": "why?"}).json()
+    assert d["face"] == "laugh" and "ha" not in d["say"].lower()
+    assert wait_for(lambda: core.sim.face == "neutral", 4)
+    assert time.monotonic() - t >= 0.9
+    assert core.sim.text == ""
+
+
+def test_new_command_while_laughing_is_kept(api, core, monkeypatch):
+    monkeypatch.setitem(core.cfg["jokes"], "laugh_s", 1)
+    api.post("/infer/text", json={"text": "tell me a joke"})
+    api.post("/infer/text", json={"text": "what?"})
+    api.post("/infer/text", json={"text": "be sad"})
+    time.sleep(1.8)
+    assert core.sim.face == "sad"

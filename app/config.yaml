@@ -47,6 +47,7 @@ link:
 
 jokes:
   answer_within_s: 60          # say "what?" or "why?" within this long to hear the answer
+  laugh_s: 5                   # the laughing face stays this long, then back to normal
 
 spotify:
   check_s: 5                   # how often to ask Spotify what's playing
