@@ -16,7 +16,7 @@ voice:
 room:
   hot_c: 28                    # room above this is "hot"
   humid_pct: 70                # room above this is "humid"
-  dark_light: 800              # LDR value below this is "dark" (0-4095, higher = brighter)
+  dark_light: 1700             # LDR value below this is "dark" (0-4095, higher = brighter)
 
 weather:
   inside_outside_diff_c: 5     # mention inside vs outside if they differ by more than this
