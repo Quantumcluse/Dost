@@ -1,4 +1,4 @@
-"""Overview: Dost's screen, the room, the last thing it heard and recent activity."""
+"""Home: Dost's screen, the room, the last thing it heard and recent activity."""
 
 from __future__ import annotations
 
@@ -149,7 +149,7 @@ def _feed(history: list[dict]) -> str:
 @st.fragment(run_every=REFRESH_S)
 def _live():
     state = api_get("/state")
-    ui.page_head("Overview", "What Dost sees, hears and shows, live.", "Dost",
+    ui.page_head("Home", "What Dost sees, hears and shows, live.", "Dost",
                  right=ui.connection_chip(state))
     if state is None:
         ui.html('''<div class="d-card"><div class="d-card-title">The Dost program isn't running</div>

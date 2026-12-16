@@ -20,7 +20,7 @@ ui.inject()
 sidebar.render()
 
 page = st.navigation([
-    st.Page(overview.page, title="Overview", url_path="overview", default=True),
+    st.Page(overview.page, title="Home", url_path="home", default=True),
     st.Page(controls.page, title="Controls", url_path="controls"),
     st.Page(analytics.page, title="Analytics", url_path="analytics"),
     st.Page(guide.page, title="Guide", url_path="guide"),

@@ -123,7 +123,7 @@ program is not running. To look at the sample data instead:
 build\run_dashboard.bat -- --db data/sample.db
 ```
 
-Pages: **Overview** (Dost's screen, the room and recent activity, live), **Controls**,
+Pages: **Home** (Dost's screen, the room and recent activity, live), **Controls**,
 **Analytics**, **Guide** (everything you can ask Dost, with examples) and **Settings**
 (connects Spotify). The Spotify player in the sidebar shows on every page.
 
