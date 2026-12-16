@@ -384,3 +384,17 @@ def test_light_does_not_wake_dost_that_is_awake(api, core, quick_light):
     api.post("/infer/text", json={"text": "be sad"})
     time.sleep(quick_light["light_change_s"] + 1.5)
     assert core.sim.face == "sad" and core.sim.text != "I AM AWAKE!"
+
+
+def test_flicker_after_waking_does_not_send_dost_back_to_sleep(api, core, quick_light, monkeypatch):
+    monkeypatch.setitem(core.cfg["idle"], "sleep_after_s", 0)   # the 2-minute rule, at once
+    assert wait_for(lambda: core._dark is False, 5)
+    core.sim.set_room(light=300)
+    assert wait_for(lambda: core.sim.face == "sleepy", 6)
+    core.sim.set_room(light=2300)
+    assert wait_for(lambda: core.sim.text == "I AM AWAKE!", 6)
+    core.sim.set_room(light=300)        # a moment of shade
+    time.sleep(0.6)
+    core.sim.set_room(light=2300)
+    time.sleep(quick_light["light_change_s"] + 1)
+    assert not core.asleep and core.sim.face == "happy"

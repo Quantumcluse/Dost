@@ -357,6 +357,10 @@ class Core:
         self.db.insert_interaction(source="idle", rule=decision.rule, face=decision.face)
         log.info("%s: %s", decision.rule, decision.reason)
 
+    def _dark_for_a_while(self) -> bool:
+        return bool(self._dark) and \
+            time.monotonic() - self._dark_since >= self.cfg["idle"]["light_change_s"]
+
     def _check_light(self):
         """Dark for a few seconds: fall asleep. Bright again for a few seconds while
         asleep: wake up and show "I AM AWAKE!" for a few seconds."""
@@ -389,6 +393,8 @@ class Core:
             self._check_light()
             if self.asleep or self.music_playing:
                 continue
+            if not self._dark_for_a_while():
+                continue    # a flicker of shade isn't a dark room
             idle_s = time.monotonic() - self.last_command_at
             decision = fusion.idle_decision(idle_s, self.link.last_reading, self.cfg)
             if decision is not None:
