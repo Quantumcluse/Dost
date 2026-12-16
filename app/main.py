@@ -82,6 +82,7 @@ class Core:
         except Exception as e:  # noqa: BLE001 - typed commands still work
             log.error("speech model not loaded, voice is off: %s", e)
 
+        speak.configure(cfg.get("speak"))
         self.jokes = jokes.JokeBook(jokes.load())
         self.pending_joke: dict | None = None      # told, waiting for "what?" or "why?"
         self.pending_joke_at = 0.0

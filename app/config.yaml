@@ -54,6 +54,15 @@ spotify:
   open_player: true            # no Spotify open anywhere: open it on this laptop
   open_wait_s: 20              # how long to wait for it to come online
 
+speak:                         # Dost's voice, read aloud by the laptop
+  effect: true                 # false: the plain Windows voice
+  voice: Zira                  # part of a Windows voice name (Zira or David)
+  rate: 165                    # speed before the pitch change (which also speeds it up)
+  pitch: 1.2                   # 1.0 = normal; higher = smaller, cuter voice
+  robot: 0.22                  # 0 = none; a little metallic buzz
+  robot_hz: 55
+  volume: 0.9
+
 api:
   host: 127.0.0.1              # this laptop only
   port: 8000
