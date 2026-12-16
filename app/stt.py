@@ -20,7 +20,7 @@ log = logging.getLogger("dost.stt")
 
 RATE = 16000
 DEFAULT_MODEL = "base.en"       # too slow? tiny.en (config.yaml)
-HINTS = "Dost, weather, plus, minus, times, divided by, happy, sad, sleepy"
+HINTS = "Dost, weather, plus, minus, times, divided by, happy, sad, sleepy, angry, joke, play, pause, Spotify"
 
 HUM_HZ = (100, 150)             # overtones of the 50 Hz mains hum (50 is below the cut)
 LOW_CUT_HZ = 80                 # nothing in a voice is below this

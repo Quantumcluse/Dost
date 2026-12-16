@@ -2,7 +2,8 @@
 
 all-MiniLM-L6-v2 finds the example sentence in intents.yaml closest in meaning to
 what was said; how close it is becomes the confidence. Shortcut: a number plus a
-word like "plus" or "times" means it's math.
+word like "plus" or "times" means it's math, and "play ...", "pause" or "next song"
+means music.
 
 Contract: understand(text) -> (command, confidence, answer)
 """
@@ -14,14 +15,14 @@ from pathlib import Path
 
 import yaml
 
-from app import math_solver
+from app import math_solver, spotify
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = APP_DIR.parent
 DEFAULT_INTENTS = APP_DIR / "intents.yaml"
 DEFAULT_MODEL = "all-MiniLM-L6-v2"
 
-COMMANDS = ("weather", "math", "emotion", "room_status", "greeting", "unknown")
+COMMANDS = ("weather", "math", "emotion", "room_status", "greeting", "music", "joke", "unknown")
 
 # words that name a face for the "emotion" command
 EMOTION_WORDS = {
@@ -31,6 +32,7 @@ EMOTION_WORDS = {
     "confused": "confused", "puzzled": "confused",
     "hot": "hot", "sweaty": "hot",
     "neutral": "neutral", "normal": "neutral", "calm": "neutral",
+    "angry": "angry", "mad": "angry", "furious": "angry", "annoyed": "angry", "grumpy": "angry",
 }
 
 
@@ -78,6 +80,8 @@ class IntentMatcher:
             return "unknown", 0.0
         if math_solver.looks_like_math(text):
             return "math", 1.0
+        if spotify.parse_command(text):     # "play ...", "pause", "next song"
+            return "music", 1.0
         v = self.model.encode([text], normalize_embeddings=True, convert_to_numpy=True,
                               show_progress_bar=False)[0]
         sims = self.embeddings @ v
@@ -91,6 +95,8 @@ class IntentMatcher:
             answer = math_solver.solve(text).text
         elif command == "emotion":
             answer = find_emotion(text)
+        elif command == "music":
+            answer = spotify.action_from_words(text)
         return command, confidence, answer
 
 

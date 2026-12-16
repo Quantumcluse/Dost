@@ -58,6 +58,8 @@ emotion:
   - act sad
   - give me a smile
   - look confused
+  - be angry
+  - show me an angry face
 
 room_status:
   - how's the room
@@ -95,8 +97,42 @@ greeting:
   - greetings
   - yo dost
 
-unknown:
+music:
   - play music
+  - play some songs
+  - play a song for me
+  - play shape of you
+  - play something by coldplay
+  - put on some music
+  - I want to listen to music
+  - pause the music
+  - stop the music
+  - pause the song
+  - resume the music
+  - next song
+  - skip this song
+  - play the next track
+  - play my music on spotify
+  - can you play some music
+
+joke:
+  - tell me a joke
+  - tell me another joke
+  - say something funny
+  - make me laugh
+  - do you know any jokes
+  - joke please
+  - I want to hear a joke
+  - got any jokes
+  - tell me something funny
+  - give me a joke
+  - can you tell me a funny joke
+  - know any good jokes
+  - cheer me up with a joke
+  - be funny
+  - one more joke
+
+unknown:
   - set an alarm for seven
   - call my mom
   - open youtube
@@ -104,5 +140,6 @@ unknown:
   - send a message
   - order a pizza
   - what's on my calendar
-  - tell me a joke
   - who won the match
+  - book a taxi
+  - what's the news today
