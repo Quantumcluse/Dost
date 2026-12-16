@@ -17,3 +17,7 @@ data/weather.json
 data/error.log
 *.db-wal
 *.db-shm
+
+# internal project documents, kept on our own computers only
+/Desk_Buddy_Project_Proposal.pdf
+/Dost 10-Day Implementation Plan.docx
