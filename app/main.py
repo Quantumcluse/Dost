@@ -100,6 +100,10 @@ class Core:
         self._idle_thread: threading.Thread | None = None
         self.last_command_at = time.monotonic()
         self.asleep = False
+        self._dark: bool | None = None        # the room's light now, from the readings
+        self._dark_since = time.monotonic()   # when it last changed
+        self._dark_seen: bool | None = None   # the light Dost last reacted to
+        self._awake_until: float | None = None
         self.last_decision: fusion.Decision | None = None
         self.last_result: dict | None = None
 
@@ -124,6 +128,10 @@ class Core:
         if r["temp"] is None and r["hum"] is None and r["light"] is None:
             return  # nothing good yet
         self.db.insert_reading(r["temp"], r["hum"], r["light"])
+        if r["light"] is not None:
+            dark = fusion.is_dark(r, self.cfg)
+            if dark != self._dark:
+                self._dark, self._dark_since = dark, time.monotonic()
 
     def _on_boot(self):
         log.info("Dost started")
@@ -339,24 +347,51 @@ class Core:
                 self.last_decision = decision
                 self.asleep = False
 
+    def _idle_send(self, decision: fusion.Decision, asleep: bool):
+        """A change Dost makes on its own (no command). Needs _cmd_lock."""
+        self.link.send(decision.to_message())
+        self.last_decision = decision
+        self.asleep = asleep
+        self.db.insert_interaction(source="idle", rule=decision.rule, face=decision.face)
+        log.info("%s: %s", decision.rule, decision.reason)
+
+    def _check_light(self):
+        """Dark for a few seconds: fall asleep. Bright again for a few seconds while
+        asleep: wake up and show "I AM AWAKE!" for a few seconds."""
+        idle = self.cfg["idle"]
+        now = time.monotonic()
+        with self._cmd_lock:
+            if self._awake_until is not None and now >= self._awake_until:
+                self._awake_until = None
+                if self.last_decision and self.last_decision.rule == "light_awake":
+                    self._idle_send(fusion.awake_done(self.cfg), asleep=False)
+            dark = self._dark
+            if dark is None or dark == self._dark_seen or now - self._dark_since < idle["light_change_s"]:
+                return
+            self._dark_seen = dark
+            reading = self.link.last_reading
+            if dark and not self.asleep and not self.music_playing and not self._joke_waiting():
+                self._idle_send(fusion.light_sleep(reading, self.cfg), asleep=True)
+            elif not dark and self.asleep:
+                self._idle_send(fusion.light_wake(reading, self.cfg), asleep=False)
+                self._awake_until = now + idle["awake_text_s"]
+
     def _idle_loop(self):
-        while not self._stop.wait(1.0):
+        while not self._stop.wait(0.25):
             try:
                 self._check_music()
             except Exception:  # noqa: BLE001 - never stop the idle loop
                 log.exception("music check failed")
-            if self.asleep or self.music_playing or not self.link.connected:
+            if not self.link.connected:
+                continue
+            self._check_light()
+            if self.asleep or self.music_playing:
                 continue
             idle_s = time.monotonic() - self.last_command_at
             decision = fusion.idle_decision(idle_s, self.link.last_reading, self.cfg)
-            if decision is None:
-                continue
-            with self._cmd_lock:
-                self.link.send(decision.to_message())
-                self.last_decision = decision
-                self.asleep = True
-                self.db.insert_interaction(source="idle", rule=decision.rule, face=decision.face)
-            log.info("fell asleep: %s", decision.reason)
+            if decision is not None:
+                with self._cmd_lock:
+                    self._idle_send(decision, asleep=True)
 
     # ----- state (for /state) -----
 

@@ -291,10 +291,36 @@ def nothing_heard(cfg: dict) -> Decision:
                     rule="nothing_heard", reason="the voice clip was almost silent")
 
 
+NAP_TEXT = "gonna take a nap..."
+AWAKE_TEXT = "I AM AWAKE!"
+
+
+def light_sleep(reading: dict | None, cfg: dict) -> Decision:
+    """The room went dark and stayed dark: falls asleep."""
+    return Decision(face="sleepy", led=_led(cfg, "off"), text=NAP_TEXT, buzz="none",
+                    rule="light_asleep",
+                    reason=f"room dark for {cfg['idle']['light_change_s']} s "
+                           f"(light {_get(reading, 'light')} < {cfg['room']['dark_light']})")
+
+
+def light_wake(reading: dict | None, cfg: dict) -> Decision:
+    """Asleep and the light came back: wakes up."""
+    return Decision(face="happy", led=_led(cfg, "off"), text=AWAKE_TEXT, buzz="none",
+                    rule="light_awake",
+                    reason=f"room bright for {cfg['idle']['light_change_s']} s "
+                           f"(light {_get(reading, 'light')} >= {cfg['room']['dark_light']})")
+
+
+def awake_done(cfg: dict) -> Decision:
+    """A few seconds after waking up: the text goes away."""
+    return Decision(face="happy", led=_led(cfg, "off"), text="", buzz="none",
+                    rule="awake", reason="awake")
+
+
 def idle_decision(seconds_since_command: float, reading: dict | None, cfg: dict) -> Decision | None:
     """No command for 2 min in a dark room: falls asleep (sleepy face, light off)."""
     if seconds_since_command >= cfg["idle"]["sleep_after_s"] and is_dark(reading, cfg):
-        return Decision(face="sleepy", led=_led(cfg, "off"), text="", buzz="none",
+        return Decision(face="sleepy", led=_led(cfg, "off"), text=NAP_TEXT, buzz="none",
                         rule="idle_asleep",
                         reason=f"no command for {cfg['idle']['sleep_after_s']} s and the room is dark")
     return None

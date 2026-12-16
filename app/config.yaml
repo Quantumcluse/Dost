@@ -23,6 +23,8 @@ weather:
 
 idle:
   sleep_after_s: 120           # no command for this long in a dark room: fall asleep
+  light_change_s: 3            # dark (or bright again) for this long: fall asleep (or wake up)
+  awake_text_s: 5              # how long "I AM AWAKE!" stays on the screen
 
 led:
   "off":  [0, 0, 0]          # quoted: plain off means false in YAML

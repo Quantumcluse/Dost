@@ -334,3 +334,53 @@ def test_play_buttons(api, core, fake_spotify):
     assert api.post("/spotify/play", json={"action": "play", "song": "believer"}).status_code == 200
     assert fake_spotify == ["play", "next", "play:believer"]
     assert api.post("/spotify/play", json={"action": "shuffle"}).status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Light: dark for a few seconds -> nap; bright again -> "I AM AWAKE!"
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def quick_light(core, monkeypatch):
+    monkeypatch.setitem(core.cfg["idle"], "light_change_s", 1)
+    monkeypatch.setitem(core.cfg["idle"], "awake_text_s", 1.5)
+    yield core.cfg["idle"]
+    core.sim.set_room(light=2300)
+    wait_for(lambda: core._dark is False and not core.asleep, 5)
+
+
+def test_dark_then_bright(api, core, quick_light):
+    assert wait_for(lambda: core._dark is False and core._dark_seen is False, 5)
+    core.sim.set_room(light=300)
+    t = time.monotonic()
+    assert wait_for(lambda: core.sim.face == "sleepy", 6)
+    assert time.monotonic() - t >= quick_light["light_change_s"]
+    assert core.sim.text == "gonna take a nap..." and core.asleep
+    assert api.get("/state").json()["rule"] == "light_asleep"
+
+    core.sim.set_room(light=2300)
+    t = time.monotonic()
+    assert wait_for(lambda: core.sim.text == "I AM AWAKE!", 6)
+    assert time.monotonic() - t >= quick_light["light_change_s"]
+    assert core.sim.face == "happy" and not core.asleep
+    t = time.monotonic()
+    assert wait_for(lambda: core.sim.text == "", 6)
+    assert time.monotonic() - t >= quick_light["awake_text_s"] - 0.3
+    assert core.sim.face == "happy"
+    rules = [h["rule"] for h in api.get("/history?limit=3").json()]
+    assert rules == ["awake", "light_awake", "light_asleep"]
+
+
+def test_short_shadow_does_not_send_dost_to_sleep(api, core, quick_light):
+    assert wait_for(lambda: core._dark is False, 5)
+    core.sim.set_room(light=300)
+    assert wait_for(lambda: core._dark is True, 3)
+    core.sim.set_room(light=2300)
+    time.sleep(quick_light["light_change_s"] + 1.5)
+    assert core.sim.face != "sleepy" and not core.asleep
+
+
+def test_light_does_not_wake_dost_that_is_awake(api, core, quick_light):
+    api.post("/infer/text", json={"text": "be sad"})
+    time.sleep(quick_light["light_change_s"] + 1.5)
+    assert core.sim.face == "sad" and core.sim.text != "I AM AWAKE!"

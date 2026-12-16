@@ -296,3 +296,19 @@ def test_music_without_spotify(cfg):
 def test_music_face_comes_and_goes(cfg):
     assert music_playing("Song", cfg).face == "music"
     assert music_stopped(cfg).face == "neutral"
+
+
+def test_light_sleep_and_wake(cfg):
+    from app.fusion import awake_done, light_sleep, light_wake
+    d = light_sleep(DARK, cfg)
+    assert (d.face, d.text, d.led, d.rule) == ("sleepy", "gonna take a nap...", cfg["led"]["off"],
+                                               "light_asleep")
+    d = light_wake(COMFY, cfg)
+    assert (d.face, d.text, d.rule) == ("happy", "I AM AWAKE!", "light_awake")
+    assert awake_done(cfg).text == ""
+    for d in (light_sleep(DARK, cfg), light_wake(COMFY, cfg)):
+        assert len(d.text) <= 21
+
+
+def test_idle_sleep_says_nap(cfg):
+    assert idle_decision(cfg["idle"]["sleep_after_s"], DARK, cfg).text == "gonna take a nap..."
