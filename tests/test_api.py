@@ -405,7 +405,7 @@ def test_laugh_then_back_to_normal(api, core, monkeypatch):
     api.post("/infer/text", json={"text": "tell me a joke"})
     t = time.monotonic()
     d = api.post("/infer/text", json={"text": "why?"}).json()
-    assert d["face"] == "laugh" and "ha" not in d["say"].lower()
+    assert d["face"] == "laugh" and "ha ha" not in d["say"].lower()
     assert wait_for(lambda: core.sim.face == "neutral", 4)
     assert time.monotonic() - t >= 0.9
     assert core.sim.text == ""

@@ -316,10 +316,29 @@ def test_idle_sleep_says_nap(cfg):
 
 def test_joke_answer_says_only_the_answer(cfg):
     d = joke_answer(JOKE, cfg)
-    assert d.say == "No connection" and "ha" not in d.say.lower()
+    assert d.say == "No connection"
 
 
 def test_laugh_done_is_a_normal_face(cfg):
     from app.fusion import laugh_done
     d = laugh_done(cfg)
     assert (d.face, d.text, d.rule) == ("neutral", "", "laugh_done")
+
+
+def test_happy_is_green_and_angry_is_red(cfg):
+    green, red = cfg["led"]["green"], cfg["led"]["red"]
+    assert decide("emotion", 0.9, "happy", COMFY, cfg).led == green
+    assert decide("emotion", 0.9, "angry", COMFY, cfg).led == red
+    assert decide("greeting", 0.9, None, COMFY, cfg).led == green     # any happy face
+    assert decide("emotion", 0.9, "sad", COMFY, cfg).led == cfg["led"]["off"]
+
+
+def test_waking_up_happy_is_green(cfg):
+    from app.fusion import awake_done, light_wake
+    assert light_wake(COMFY, cfg).led == cfg["led"]["green"]
+    assert awake_done(cfg).led == cfg["led"]["green"]
+
+
+def test_face_colours_can_be_turned_off(cfg):
+    cfg = {**cfg, "face_led": {}}
+    assert decide("emotion", 0.9, "happy", COMFY, cfg).led == cfg["led"]["off"]

@@ -35,6 +35,10 @@ led:
   fun:    [120, 40, 160]       # jokes
   music:  [30, 90, 160]        # a song is playing
 
+face_led:                      # these faces always light the LED in this colour
+  happy: green
+  angry: red
+
 link:
   baud: 921600
   reconnect_s: 1               # try to reopen the port this often

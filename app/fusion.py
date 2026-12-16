@@ -113,12 +113,25 @@ def _spoken_math(answer: str) -> str:
 # The rules
 # ---------------------------------------------------------------------------
 
+def face_light(d: Decision, cfg: dict) -> Decision:
+    """Some faces always come with their own light (config: face_led), e.g. happy is
+    green and angry is red."""
+    colour = (cfg.get("face_led") or {}).get(d.face)
+    if colour:
+        d.led = _led(cfg, colour)
+    return d
+
+
 def decide(command: str, confidence: float, answer, reading: dict | None,
            cfg: dict, weather: dict | None = None, joke: dict | None = None,
            music: dict | None = None) -> Decision:
     """command/confidence/answer from intent.understand(), reading from Dost,
     weather from weather.get_weather() (only needed for "weather"), joke from the
     joke book (only for "joke"), music from Spotify.handle() (only for "music")."""
+    return face_light(_rules(command, confidence, answer, reading, cfg, weather, joke, music), cfg)
+
+
+def _rules(command, confidence, answer, reading, cfg, weather, joke, music) -> Decision:
     off = _led(cfg, "off")
 
     # 1. Confidence too low (or not a command Dost knows)
@@ -311,16 +324,16 @@ def light_sleep(reading: dict | None, cfg: dict) -> Decision:
 
 def light_wake(reading: dict | None, cfg: dict) -> Decision:
     """Asleep and the light came back: wakes up."""
-    return Decision(face="happy", led=_led(cfg, "off"), text=AWAKE_TEXT, buzz="none",
+    return face_light(Decision(face="happy", led=_led(cfg, "off"), text=AWAKE_TEXT, buzz="none",
                     rule="light_awake",
                     reason=f"room bright for {cfg['idle']['light_change_s']} s "
-                           f"(light {_get(reading, 'light')} >= {cfg['room']['dark_light']})")
+                           f"(light {_get(reading, 'light')} >= {cfg['room']['dark_light']})"), cfg)
 
 
 def awake_done(cfg: dict) -> Decision:
     """A few seconds after waking up: the text goes away."""
-    return Decision(face="happy", led=_led(cfg, "off"), text="", buzz="none",
-                    rule="awake", reason="awake")
+    return face_light(Decision(face="happy", led=_led(cfg, "off"), text="", buzz="none",
+                    rule="awake", reason="awake"), cfg)
 
 
 def idle_decision(seconds_since_command: float, reading: dict | None, cfg: dict) -> Decision | None:
