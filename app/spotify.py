@@ -14,12 +14,16 @@ import base64
 import hashlib
 import json
 import logging
+import os
 import re
+import sys
 import secrets
 import threading
 import time
 import urllib.parse
+import webbrowser
 from pathlib import Path
+from typing import Callable
 
 import requests
 
@@ -31,6 +35,7 @@ API = "https://api.spotify.com/v1"
 SCOPES = "user-read-playback-state user-modify-playback-state user-read-currently-playing"
 TIMEOUT = 5
 STATUS_CACHE_S = 3
+WEB_PLAYER = "https://open.spotify.com"
 
 # ---------------------------------------------------------------------------
 # Understanding music commands
@@ -86,6 +91,32 @@ def action_from_words(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Opening a player
+# ---------------------------------------------------------------------------
+
+def _app_installed() -> bool:
+    """Is the Spotify app installed (it registers spotify: links)?"""
+    if sys.platform != "win32":
+        return False
+    import winreg
+    try:
+        winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, "spotify").Close()
+        return True
+    except OSError:
+        return False
+
+
+def open_player() -> str:
+    """Opens Spotify on this laptop: the app if it is installed, otherwise the web
+    player in the browser. Returns which one."""
+    if _app_installed():
+        os.startfile("spotify:")    # noqa: S606 - starts the Spotify app
+        return "app"
+    webbrowser.open(WEB_PLAYER)
+    return "web"
+
+
+# ---------------------------------------------------------------------------
 # Login and playback
 # ---------------------------------------------------------------------------
 
@@ -100,10 +131,17 @@ class SpotifyError(Exception):
 
 class Spotify:
     def __init__(self, path: str | Path, redirect_uri: str,
-                 session: requests.Session | None = None):
+                 session: requests.Session | None = None,
+                 opener: Callable[[], str] | None = None, open_wait_s: float = 20,
+                 poll_s: float = 1.0):
+        """opener: called when no Spotify is open anywhere (None: just say so)."""
         self.path = Path(path)
         self.redirect_uri = redirect_uri
         self.http = session or requests.Session()
+        self.opener = opener
+        self.open_wait_s = open_wait_s
+        self.poll_s = poll_s
+        self._just_opened = False
         self._lock = threading.RLock()
         self._pending: dict[str, str] = {}   # login state -> code verifier
         self._status: dict | None = None
@@ -267,9 +305,30 @@ class Spotify:
                                        "User Management?")
         raise SpotifyError("api", f"Spotify error {r.status_code}: {message or 'unknown'}")
 
+    def _devices(self) -> list[dict]:
+        return self._call("GET", "/me/player/devices").json().get("devices", [])
+
     def _device_id(self) -> str | None:
-        """None if a device is already active; otherwise the best one to wake up."""
-        devices = self._call("GET", "/me/player/devices").json().get("devices", [])
+        """None if a device is already active; otherwise the best one to wake up.
+        With none open anywhere, opens Spotify on this laptop and waits for it."""
+        devices = self._devices()
+        if not devices and self.opener is not None:
+            try:
+                which = self.opener()
+            except OSError as e:
+                log.warning("couldn't open Spotify: %s", e)
+                which = None
+            if which:
+                self._just_opened = True
+                log.info("no Spotify open: opened the %s, waiting for it", which)
+                end = time.monotonic() + self.open_wait_s
+                while not devices and time.monotonic() < end:
+                    time.sleep(self.poll_s)
+                    devices = self._devices()
+            if not devices:
+                raise SpotifyError(
+                    "no_device", "I opened Spotify, but it didn't come online. Make sure you're "
+                                 "logged in there, then ask again.")
         if not devices:
             raise SpotifyError("no_device", "Open Spotify on your laptop or phone first.")
         if any(d.get("is_active") for d in devices):
@@ -278,9 +337,18 @@ class Spotify:
         return devices[0]["id"]
 
     def _play(self, body: dict | None):
+        self._just_opened = False
         device = self._device_id()
         params = {"device_id": device} if device else None
-        self._call("PUT", "/me/player/play", params=params, json=body)
+        tries = 4 if self._just_opened else 1    # a player that just opened needs a moment
+        for attempt in range(tries):
+            try:
+                self._call("PUT", "/me/player/play", params=params, json=body)
+                return
+            except SpotifyError as e:
+                if attempt == tries - 1 or e.code not in ("no_device", "api"):
+                    raise
+                time.sleep(2 * self.poll_s)
 
     def _first_track(self, q: str) -> dict | None:
         r = self._call("GET", "/search", params={"q": q, "type": "track", "limit": 1})

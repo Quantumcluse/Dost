@@ -302,3 +302,86 @@ def test_status_shows_whats_playing(sp, fake):
     assert (st["connected"], st["playing"], st["track"], st["artist"], st["image"]) == \
         (True, True, "Blinding Lights", "The Weeknd", "mid")
     assert st["account"] == "Saad"
+
+
+# ---------------------------------------------------------------------------
+# No Spotify open anywhere: open it on this laptop and wait for it
+# ---------------------------------------------------------------------------
+
+def opened_sp(tmp_path, fake, opener, wait=2):
+    sp = Spotify(tmp_path / "spotify.json", REDIRECT, session=fake, opener=opener,
+                 open_wait_s=wait, poll_s=0.01)
+    login(sp)
+    return sp
+
+
+def test_opens_spotify_and_plays(tmp_path, fake):
+    fake.devices = []
+    opened = []
+
+    def opener():
+        opened.append(1)
+        fake.devices = [{"id": "web1", "type": "Computer", "is_active": False}]
+        return "web"
+
+    sp = opened_sp(tmp_path, fake, opener)
+    r = sp.handle("play:blinding lights")
+    assert r["ok"] and opened == [1]
+    play = [c for c in fake.calls if c[1] == "/me/player/play"][0]
+    assert play[2] == {"device_id": "web1"}
+
+
+def test_player_that_comes_online_slowly(tmp_path, fake):
+    fake.devices = []
+    polls = {"n": 0}
+    real_request = fake.request
+
+    def slow(method, url, **kw):
+        if url.endswith("/me/player/devices"):
+            polls["n"] += 1
+            if polls["n"] == 4:
+                fake.devices = [{"id": "app1", "type": "Computer", "is_active": False}]
+        return real_request(method, url, **kw)
+
+    fake.request = slow
+    sp = opened_sp(tmp_path, fake, lambda: "app")
+    assert sp.handle("play")["ok"]
+
+
+def test_first_play_refused_then_works(tmp_path, fake):
+    fake.devices = []
+    refused = {"n": 0}
+    real_request = fake.request
+
+    def picky(method, url, **kw):
+        if url.endswith("/me/player/play") and refused["n"] < 1:
+            refused["n"] += 1
+            return Resp(404, {"error": {"status": 404, "message": "Device not found"}})
+        return real_request(method, url, **kw)
+
+    def opener():
+        fake.devices = [{"id": "web1", "type": "Computer", "is_active": False}]
+        return "web"
+
+    fake.request = picky
+    sp = opened_sp(tmp_path, fake, opener)
+    assert sp.handle("play:blinding lights")["ok"]
+
+
+def test_opened_but_never_came_online(tmp_path, fake):
+    fake.devices = []
+    sp = opened_sp(tmp_path, fake, lambda: "web", wait=0.05)
+    r = sp.handle("play")
+    assert r["code"] == "no_device" and "logged in" in r["message"]
+
+
+def test_no_opener_just_says_so(sp, fake):
+    login(sp)
+    fake.devices = []
+    r = sp.handle("play")
+    assert r["code"] == "no_device" and "Open Spotify" in r["message"]
+
+
+def test_already_open_is_not_opened_again(tmp_path, fake):
+    sp = opened_sp(tmp_path, fake, lambda: pytest.fail("should not open Spotify"))
+    assert sp.handle("play")["ok"]

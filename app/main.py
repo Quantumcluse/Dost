@@ -89,7 +89,9 @@ class Core:
         api_cfg = cfg["api"]
         self.spotify = spotify.Spotify(
             self.db.path.parent / "spotify.json",
-            redirect_uri=f"http://{api_cfg['host']}:{api_cfg['port']}/spotify/callback")
+            redirect_uri=f"http://{api_cfg['host']}:{api_cfg['port']}/spotify/callback",
+            opener=spotify.open_player if cfg["spotify"]["open_player"] else None,
+            open_wait_s=cfg["spotify"]["open_wait_s"])
         self.music_playing = False
         self.music_track: str | None = None
         self._music_checked = 0.0
