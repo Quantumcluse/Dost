@@ -1,19 +1,30 @@
-# Soft, calm colours for the dashboard. Streamlit reads this when it is started from
-# the repository folder (build\run_dashboard.bat does that).
+# Dashboard look: warm porcelain pages, white cards, a deep ink sidebar and soft
+# indigo accents. Streamlit reads this when it is started from the repository folder
+# (build\run_dashboard.bat does that).
 
 [theme]
 base = "light"
-primaryColor = "#6f86d6"
-backgroundColor = "#f7f8fc"
-secondaryBackgroundColor = "#eef1f8"
-textColor = "#2f3441"
-borderColor = "#e3e7f1"
-baseRadius = "large"
+font = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
+headingFont = "Manrope"
+primaryColor = "#5b63c7"
+backgroundColor = "#f4f3ef"
+secondaryBackgroundColor = "#f7f6f2"
+textColor = "#23263a"
+borderColor = "#e6e3dc"
+linkColor = "#5b63c7"
+baseRadius = "12px"
+buttonRadius = "10px"
+baseFontSize = 15
 showWidgetBorder = true
+showSidebarBorder = false
+chartCategoricalColors = ["#5b63c7", "#c8714a", "#4f8a6b", "#8a6fc2"]
 
 [theme.sidebar]
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3f5fa"
+backgroundColor = "#1f2235"
+secondaryBackgroundColor = "#2a2e45"
+textColor = "#e8e9f1"
+borderColor = "#343952"
+primaryColor = "#8f96ec"
 
 [client]
 toolbarMode = "minimal"
