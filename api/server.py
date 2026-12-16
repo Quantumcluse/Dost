@@ -11,15 +11,19 @@ import threading
 from typing import Literal
 
 import uvicorn
+from html import escape
+
 from fastapi import FastAPI, HTTPException, Query, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app import fusion, stt
+from app import fusion, spotify, stt
 
 log = logging.getLogger("dost.api")
 
 MAX_WAV_BYTES = 10_000_000
-Command = Literal["weather", "math", "emotion", "room_status", "greeting", "unknown"]
+Command = Literal["weather", "math", "emotion", "room_status", "greeting", "music", "joke",
+                  "unknown"]
 
 
 class TextIn(BaseModel):
@@ -58,6 +62,29 @@ class DecisionIn(BaseModel):
 class ListenIn(BaseModel):
     mic: Literal["dost", "laptop"] = "dost"
     sec: int = Field(3, ge=1, le=5)
+
+
+class SpotifySettingsIn(BaseModel):
+    client_id: str = Field(min_length=1, max_length=64,
+                           examples=["0123456789abcdef0123456789abcdef"])
+
+
+class MusicIn(BaseModel):
+    action: Literal["play", "pause", "resume", "next"] = "play"
+    song: str | None = Field(None, max_length=200, examples=["blinding lights"])
+
+
+def _page(title: str, message: str, ok: bool) -> HTMLResponse:
+    colour = "#5b8c6a" if ok else "#b5636b"
+    return HTMLResponse(
+        f"""<!doctype html><html><head><meta charset="utf-8"><title>{escape(title)}</title></head>
+<body style="font-family:system-ui,sans-serif;background:#f6f7fb;color:#2f3441;
+display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
+<div style="background:#fff;border-radius:16px;padding:32px 40px;max-width:460px;
+box-shadow:0 4px 20px rgba(60,70,110,.08);text-align:center">
+<h2 style="color:{colour};margin-top:0">{escape(title)}</h2><p>{escape(message)}</p>
+<p style="color:#8a90a2">You can close this tab and go back to the dashboard.</p></div></body></html>""",
+        status_code=200 if ok else 400)
 
 
 def create_app(core) -> FastAPI:
@@ -127,6 +154,65 @@ def create_app(core) -> FastAPI:
         else:
             core.listen(body.sec)
         return {"listening": True, "mic": body.mic, "sec": body.sec}
+
+    # ----- Spotify -----
+
+    @app.get("/spotify/status")
+    def spotify_status():
+        """Is Spotify connected, and what's playing."""
+        return core.spotify.status()
+
+    @app.get("/spotify/settings")
+    def spotify_settings():
+        """The saved Client ID and the redirect URI to add to your Spotify app."""
+        sp = core.spotify
+        return {"client_id": sp.client_id, "redirect_uri": sp.redirect_uri,
+                "configured": sp.configured, "connected": sp.connected,
+                "account": sp.data.get("account"), "product": sp.data.get("product")}
+
+    @app.post("/spotify/settings")
+    def save_spotify_settings(body: SpotifySettingsIn):
+        """Saves your Spotify app's Client ID."""
+        try:
+            core.spotify.set_client_id(body.client_id)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        return spotify_settings()
+
+    @app.get("/spotify/login", include_in_schema=False)
+    def spotify_login():
+        try:
+            return RedirectResponse(core.spotify.login_url())
+        except spotify.SpotifyError as e:
+            return _page("Spotify isn't set up", e.message, ok=False)
+
+    @app.get("/spotify/callback", include_in_schema=False)
+    def spotify_callback(code: str | None = None, state: str | None = None,
+                         error: str | None = None):
+        if error or not code or not state:
+            why = "you didn't allow access" if error == "access_denied" else (error or "no code")
+            return _page("Spotify not connected", f"Spotify said: {why}.", ok=False)
+        try:
+            core.spotify.finish_login(code, state)
+        except spotify.SpotifyError as e:
+            return _page("Spotify not connected", e.message, ok=False)
+        who = core.spotify.data.get("account") or "your account"
+        note = "" if core.spotify.data.get("product") in (None, "premium") else \
+            " Note: playing songs needs Spotify Premium."
+        return _page("Spotify connected", f"Dost can now play music on {who}.{note}", ok=True)
+
+    @app.post("/spotify/disconnect")
+    def spotify_disconnect():
+        """Forgets the Spotify login (the Client ID is kept)."""
+        core.spotify.disconnect()
+        return spotify_settings()
+
+    @app.post("/spotify/play")
+    def spotify_play(body: MusicIn):
+        """Play a song (or resume), pause, or skip. Dost reacts as for a spoken command."""
+        action = f"play:{body.song.strip()}" if body.action == "play" and body.song and \
+            body.song.strip() else body.action
+        return core.music(action, source="api")
 
     return app
 

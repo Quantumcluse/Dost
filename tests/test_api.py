@@ -69,7 +69,8 @@ def unplugged(core):
 
 def test_only_the_planned_endpoints(api):
     assert set(api.get("/openapi.json").json()["paths"]) == {
-        "/health", "/infer/text", "/infer/audio", "/decision", "/history", "/state", "/listen"}
+        "/health", "/infer/text", "/infer/audio", "/decision", "/history", "/state", "/listen",
+        "/spotify/status", "/spotify/settings", "/spotify/disconnect", "/spotify/play"}
     assert api.get("/docs").status_code == 200
 
 
@@ -224,3 +225,112 @@ def test_listen_bad_request_and_unplugged(api, unplugged):
     assert api.post("/listen", json={"mic": "tv"}).status_code == 422
     assert api.post("/listen", json={"sec": 9}).status_code == 422
     assert api.post("/listen").status_code == 503
+
+
+# ---------------------------------------------------------------------------
+# Jokes: question full screen, then "what?" -> laughing face with the answer
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("reply", ["what?", "why", "I don't know", "no idea", "I give up"])
+def test_joke_then_reveal(api, core, reply):
+    d = api.post("/infer/text", json={"text": "tell me a joke"}).json()
+    assert (d["command"], d["face"]) == ("joke", "joke")
+    joke = next(j for j in core.jokes.jokes if j["q"] == d["text"])
+    assert core.sim.face == "joke" and core.sim.text == joke["q"]
+    d = api.post("/infer/text", json={"text": reply}).json()
+    assert (d["command"], d["face"], d["text"]) == ("joke", "laugh", joke["a"])
+    assert core.sim.face == "laugh" and core.sim.text == joke["a"]
+    assert api.get("/state").json()["joke_waiting"] is False
+
+
+def test_joke_other_command_moves_on(api, core):
+    api.post("/infer/text", json={"text": "tell me a joke"})
+    d = api.post("/infer/text", json={"text": "what is 2 plus 2"}).json()
+    assert (d["command"], d["text"]) == ("math", "2 + 2 = 4")
+    d = api.post("/infer/text", json={"text": "what?"}).json()
+    assert d["face"] != "laugh"
+
+
+def test_joke_answer_waits_only_so_long(api, core, monkeypatch):
+    api.post("/infer/text", json={"text": "tell me a joke"})
+    core.pending_joke_at -= core.cfg["jokes"]["answer_within_s"] + 1
+    d = api.post("/infer/text", json={"text": "why?"}).json()
+    assert d["face"] != "laugh"
+
+
+def test_angry(api, core):
+    d = api.post("/infer/text", json={"text": "be angry"}).json()
+    assert (d["command"], d["face"]) == ("emotion", "angry")
+    assert core.sim.face == "angry"
+
+
+# ---------------------------------------------------------------------------
+# Spotify, with Spotify itself replaced
+# ---------------------------------------------------------------------------
+
+CLIENT_ID = "0123456789abcdef0123456789abcdef"
+
+
+@pytest.fixture
+def fake_spotify(core, monkeypatch):
+    calls = []
+
+    def handle(action):
+        calls.append(action)
+        if action == "play:nothing at all":
+            return {"ok": False, "action": "play", "track": None, "artist": None,
+                    "code": "not_found", "message": "I couldn't find nothing at all on Spotify."}
+        track = ("Believer", "Imagine Dragons") if action.startswith("play:") else (None, None)
+        return {"ok": True, "action": "resume" if action == "play" else action.split(":")[0],
+                "track": track[0], "artist": track[1], "code": None, "message": None}
+
+    monkeypatch.setattr(core.spotify, "handle", handle)
+    yield calls
+    core.music_playing = False
+
+
+def test_spotify_settings(api, core):
+    core.spotify.disconnect()
+    assert api.post("/spotify/settings", json={"client_id": "nope"}).status_code == 400
+    d = api.post("/spotify/settings", json={"client_id": CLIENT_ID}).json()
+    assert d["client_id"] == CLIENT_ID and d["connected"] is False
+    assert d["redirect_uri"].endswith("/spotify/callback")
+    assert api.get("/spotify/settings").json()["client_id"] == CLIENT_ID
+    st = api.get("/spotify/status").json()
+    assert (st["configured"], st["connected"], st["playing"]) == (True, False, False)
+
+
+def test_spotify_login_redirects_to_spotify(api, core):
+    core.spotify.set_client_id(CLIENT_ID)
+    r = api.get("/spotify/login", follow_redirects=False)
+    assert r.status_code in (302, 307)
+    assert r.headers["location"].startswith("https://accounts.spotify.com/authorize?")
+
+
+def test_spotify_callback_with_a_bad_link(api):
+    r = api.get("/spotify/callback", params={"code": "x", "state": "old"})
+    assert r.status_code == 400 and "text/html" in r.headers["content-type"]
+    r = api.get("/spotify/callback", params={"error": "access_denied"})
+    assert r.status_code == 400
+
+
+def test_play_by_voice(api, core, fake_spotify):
+    d = api.post("/infer/text", json={"text": "play believer"}).json()
+    assert fake_spotify == ["play:believer"]
+    assert (d["command"], d["face"]) == ("music", "music")
+    assert core.music_playing and core.music_track == "Believer"
+    d = api.post("/infer/text", json={"text": "pause the music"}).json()
+    assert fake_spotify[-1] == "pause" and not core.music_playing
+
+
+def test_song_not_found_by_voice(api, core, fake_spotify):
+    d = api.post("/infer/text", json={"text": "play nothing at all"}).json()
+    assert d["face"] == "confused"
+
+
+def test_play_buttons(api, core, fake_spotify):
+    assert api.post("/spotify/play", json={"action": "play"}).json()["face"] == "music"
+    assert api.post("/spotify/play", json={"action": "next"}).status_code == 200
+    assert api.post("/spotify/play", json={"action": "play", "song": "believer"}).status_code == 200
+    assert fake_spotify == ["play", "next", "play:believer"]
+    assert api.post("/spotify/play", json={"action": "shuffle"}).status_code == 422
