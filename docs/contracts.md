@@ -48,12 +48,17 @@ Details:
 
 ### Allowed values
 
-- `face`: `happy`, `sad`, `sleepy`, `confused`, `hot`, `neutral`, `listening`, `offline`
+- `face`: `happy`, `sad`, `sleepy`, `confused`, `hot`, `neutral`, `listening`, `offline`,
+  `angry`, `music`, `joke`, `laugh`
+  - `music`: rolling eyes and moving sound bars while a song plays (no text shown)
+  - `joke`: no face; the text fills the whole screen, wrapped over several lines
+  - `laugh`: a laughing face with the text (the punchline) below it
 - `servo`: `nod`, `shake`, `tilt`, `rest`, or an angle from 0 to 180
   (the current hardware has no servo: Dost accepts this field and ignores it)
 - `buzz`: `short`, `double`, `alert`, `none`
 - `led`: `[r, g, b]`, each 0–255
-- `text`: one short line for the screen (about 21 characters fit)
+- `text`: one short line for the screen (about 21 characters fit). With the `joke` face
+  it can be up to 120 characters; Dost cuts anything longer
 
 In a React message, every field except `id` is optional. A missing field leaves that
 part of Dost unchanged; send `"text":""` to clear the text line.
@@ -106,10 +111,12 @@ def speak(text: str) -> None:
 # app/intent.py
 def understand(text: str) -> tuple[str, float, str | None]:
     """Returns (command, confidence, answer).
-    command:    "weather" | "math" | "emotion" | "room_status" | "greeting" | "unknown"
+    command:    "weather" | "math" | "emotion" | "room_status" | "greeting" | "music"
+                | "joke" | "unknown"
     confidence: 0.0–1.0 (closeness to the best example sentence)
     answer:     math   -> e.g. "12 x 7 = 84", or "can't do that"
                 emotion -> the face asked for, e.g. "happy" (None if not found)
+                music  -> "play", "play:<song>", "pause", "resume" or "next"
                 others -> None"""
 ```
 
@@ -157,6 +164,11 @@ the app writes.
 | `GET /history` | Latest commands |
 | `GET /state` | Live readings, current face, LED, servo, connection |
 | `POST /listen` | Start recording |
+| `GET /spotify/status` | Spotify connected or not, and what's playing |
+| `GET`, `POST /spotify/settings` | Read or save the Spotify app's Client ID |
+| `POST /spotify/disconnect` | Forget the Spotify login (keeps the Client ID) |
+| `POST /spotify/play` | `play` (optionally a `song`), `pause`, `resume` or `next` |
+| `GET /spotify/login`, `/spotify/callback` | The browser login (not on `/docs`) |
 
 The automatic `/docs` page is shown in the demo. `api/client.py` sends 5 typed
 commands and 2 WAV files, then prints the replies.

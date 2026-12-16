@@ -123,6 +123,27 @@ program is not running. To look at the sample data instead:
 build\run_dashboard.bat -- --db data/sample.db
 ```
 
+The Spotify box on the left shows on every tab. The **Settings** tab connects Spotify.
+
+## Spotify
+
+Dost can play, pause and skip songs on your Spotify account ("play believer",
+"play blinding lights by the weeknd", "pause", "next song"). While a song plays, Dost's
+eyes roll and sound bars move on its screen. Spotify only allows this for **Premium**
+accounts, and the Spotify app must be open on this laptop or your phone.
+
+Connect it once:
+
+1. Open <https://developer.spotify.com/dashboard>, log in and click **Create app**.
+2. Add this **Redirect URI** exactly: `http://127.0.0.1:8000/spotify/callback`
+3. Tick **Web API**, agree and save.
+4. Copy the app's **Client ID** (not the secret) into the dashboard's **Settings** tab,
+   press **Save**, then **Connect Spotify** and agree.
+
+If Spotify says your account isn't allowed, add your email under the app's
+**User Management**. The Client ID and login are kept in `data/spotify.json`, which is
+never committed.
+
 ## 9. API demo script
 
 With the main program running:
