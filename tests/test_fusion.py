@@ -2,7 +2,8 @@
 
 import pytest
 
-from app.fusion import Decision, decide, idle_decision, weather_face
+from app.fusion import (Decision, decide, idle_decision, joke_answer, music_decision,
+                        music_playing, music_stopped, weather_face)
 from app.math_solver import ERROR_TEXT
 
 COMFY = {"temp": 24.0, "hum": 45.0, "light": 2300, "ok": True}
@@ -190,7 +191,8 @@ def test_idle_bright_room_stays_awake(cfg):
 
 # ----- message shape -----
 
-ALLOWED_FACES = {"happy", "sad", "sleepy", "confused", "hot", "neutral", "listening", "offline"}
+ALLOWED_FACES = {"happy", "sad", "sleepy", "confused", "hot", "neutral", "listening", "offline",
+                 "angry", "music", "joke", "laugh"}
 ALLOWED_BUZZ = {"short", "double", "alert", "none"}
 
 
@@ -217,3 +219,80 @@ def test_react_message_uses_allowed_values(cfg, command, answer, reading, wx):
 
 def test_decision_without_servo_leaves_it_out():
     assert "servo" not in Decision(face="happy").to_message()
+
+
+# ----- angry -----
+
+def test_emotion_angry(cfg):
+    d = decide("emotion", 0.9, "angry", COMFY, cfg)
+    assert (d.face, d.rule) == ("angry", "emotion")
+
+
+def test_angry_still_hot_in_a_hot_room(cfg):
+    assert decide("emotion", 0.9, "angry", HOT, cfg).face == "hot"
+
+
+# ----- jokes -----
+
+JOKE = {"q": "Why was the Wi-Fi single?", "a": "No connection"}
+
+
+def test_joke_question_fills_the_screen(cfg):
+    d = decide("joke", 0.9, None, COMFY, cfg, joke=JOKE)
+    assert (d.face, d.text, d.say, d.rule) == ("joke", JOKE["q"], JOKE["q"], "joke")
+    assert d.led == cfg["led"]["fun"]
+
+
+def test_joke_ignores_a_dark_or_hot_room(cfg):
+    assert decide("joke", 0.9, None, HOT_DARK, cfg, joke=JOKE).face == "joke"
+
+
+def test_joke_low_confidence_asks_again(cfg):
+    assert decide("joke", 0.1, None, COMFY, cfg, joke=JOKE).rule == "low_confidence"
+
+
+def test_joke_none(cfg):
+    assert decide("joke", 0.9, None, COMFY, cfg).rule == "joke_none"
+
+
+def test_joke_answer_laughs(cfg):
+    d = joke_answer(JOKE, cfg)
+    assert (d.face, d.text, d.rule) == ("laugh", "No connection", "joke_answer")
+    assert d.say.startswith("No connection")
+
+
+# ----- music -----
+
+def test_music_play_a_song(cfg):
+    m = {"ok": True, "action": "play", "track": "Blinding Lights", "artist": "The Weeknd",
+         "code": None, "message": None}
+    d = decide("music", 1.0, "play:blinding lights", COMFY, cfg, music=m)
+    assert (d.face, d.text, d.rule) == ("music", "Blinding Lights", "music_play")
+    assert d.say == "Playing Blinding Lights by The Weeknd."
+
+
+def test_music_resume_pause_next(cfg):
+    base = {"ok": True, "track": None, "artist": None, "code": None, "message": None}
+    assert music_decision({**base, "action": "resume"}, cfg).rule == "music_resume"
+    assert music_decision({**base, "action": "pause"}, cfg).face == "neutral"
+    assert music_decision({**base, "action": "next"}, cfg).face == "music"
+
+
+@pytest.mark.parametrize("code, text", [
+    ("not_connected", "Spotify not set up"), ("no_device", "Open Spotify first"),
+    ("premium", "Needs Premium"), ("not_found", "Song not found"), ("network", "No internet"),
+])
+def test_music_problems(cfg, code, text):
+    m = {"ok": False, "action": "play", "track": None, "artist": None, "code": code,
+         "message": "why"}
+    d = music_decision(m, cfg)
+    assert (d.face, d.buzz, d.text, d.say, d.rule) == ("confused", "double", text, "why", f"music_{code}")
+
+
+def test_music_without_spotify(cfg):
+    assert decide("music", 1.0, "play", COMFY, cfg).rule == "music_not_connected"
+
+
+def test_music_face_comes_and_goes(cfg):
+    assert music_playing("Song", cfg).face == "music"
+    assert music_stopped(cfg).face == "neutral"

@@ -30,6 +30,8 @@ led:
   orange: [255, 100, 0]
   red:    [255, 0, 0]
   dim:    [20, 20, 20]
+  fun:    [120, 40, 160]       # jokes
+  music:  [30, 90, 160]        # a song is playing
 
 link:
   baud: 921600
@@ -40,6 +42,13 @@ link:
   temp_max: 60
   hum_min: 0
   hum_max: 100
+
+jokes:
+  answer_within_s: 60          # say "what?" or "why?" within this long to hear the answer
+
+spotify:
+  check_s: 5                   # how often to ask Spotify what's playing
+  music_face_after_s: 8        # back to the music face this long after another answer
 
 api:
   host: 127.0.0.1              # this laptop only

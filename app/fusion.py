@@ -114,9 +114,11 @@ def _spoken_math(answer: str) -> str:
 # ---------------------------------------------------------------------------
 
 def decide(command: str, confidence: float, answer, reading: dict | None,
-           cfg: dict, weather: dict | None = None) -> Decision:
+           cfg: dict, weather: dict | None = None, joke: dict | None = None,
+           music: dict | None = None) -> Decision:
     """command/confidence/answer from intent.understand(), reading from Dost,
-    weather from weather.get_weather() (only needed for "weather")."""
+    weather from weather.get_weather() (only needed for "weather"), joke from the
+    joke book (only for "joke"), music from Spotify.handle() (only for "music")."""
     off = _led(cfg, "off")
 
     # 1. Confidence too low (or not a command Dost knows)
@@ -139,6 +141,18 @@ def decide(command: str, confidence: float, answer, reading: dict | None,
         return Decision(face="confused", buzz="double", led=off,
                         text=MATH_ERROR, say="Sorry, I can't do that.",
                         rule="math_error", reason="the sum could not be worked out")
+
+    # Jokes: the question fills the screen until you answer
+    if command == "joke":
+        if not joke:
+            return Decision(face="confused", buzz="double", led=off, text="No jokes",
+                            say="I don't know any jokes yet.", rule="joke_none",
+                            reason="the joke list is empty")
+        return joke_question(joke, cfg)
+
+    # Music on Spotify
+    if command == "music":
+        return music_decision(music, cfg)
 
     # 4. Weather (the room-above-28 case is more specific, so it is checked first)
     if command == "weather":
@@ -204,6 +218,70 @@ def decide(command: str, confidence: float, answer, reading: dict | None,
                         rule="greeting", reason="normal room")
 
     return Decision(face="neutral", led=off, rule="default", reason=f"no rule for {command}")
+
+
+# ---------------------------------------------------------------------------
+# Jokes and music
+# ---------------------------------------------------------------------------
+
+def joke_question(joke: dict, cfg: dict) -> Decision:
+    """The question on its own, full screen. Dost waits for "what?" or "why?"."""
+    return Decision(face="joke", text=joke["q"], buzz="short", led=_led(cfg, "fun"),
+                    say=joke["q"], rule="joke",
+                    reason="telling a joke: say \"what?\", \"why?\" or \"I don't know\" for the answer")
+
+
+def joke_answer(joke: dict, cfg: dict) -> Decision:
+    """The punchline under a laughing face."""
+    return Decision(face="laugh", text=joke["a"], buzz="double", led=_led(cfg, "fun"),
+                    say=f"{joke['a']}! Ha ha ha!", rule="joke_answer",
+                    reason=f"the answer to: {joke['q']}")
+
+
+MUSIC_PROBLEMS = {    # Spotify error code -> short text for the screen
+    "not_setup": "Spotify not set up",
+    "not_connected": "Spotify not set up",
+    "no_device": "Open Spotify first",
+    "premium": "Needs Premium",
+    "not_found": "Song not found",
+    "network": "No internet",
+}
+
+
+def music_decision(music: dict | None, cfg: dict) -> Decision:
+    """What Dost shows after a music command was sent to Spotify."""
+    if not music or not music.get("ok"):
+        code = (music or {}).get("code") or "not_connected"
+        message = (music or {}).get("message") or \
+            "Spotify isn't connected. Connect it in the dashboard's Settings."
+        return Decision(face="confused", buzz="double", led=_led(cfg, "off"),
+                        text=MUSIC_PROBLEMS.get(code, "Spotify error"), say=message,
+                        rule=f"music_{code}", reason=message)
+    action = music["action"]
+    if action == "pause":
+        return Decision(face="neutral", text="Paused", led=_led(cfg, "off"), say="Paused.",
+                        rule="music_pause", reason="music paused on Spotify")
+    if action == "next":
+        return Decision(face="music", text="Next song", led=_led(cfg, "music"),
+                        say="Next song.", rule="music_next", reason="skipped to the next song")
+    if music.get("track"):
+        by = f" by {music['artist']}" if music.get("artist") else ""
+        return Decision(face="music", text=music["track"], led=_led(cfg, "music"),
+                        say=f"Playing {music['track']}{by}.", rule="music_play",
+                        reason=f"playing {music['track']}{by} on Spotify")
+    return Decision(face="music", text="Playing", led=_led(cfg, "music"), say="Okay, playing.",
+                    rule="music_resume", reason="music resumed on Spotify")
+
+
+def music_playing(track: str | None, cfg: dict) -> Decision:
+    """Spotify is playing: the music face comes back after other answers."""
+    return Decision(face="music", text=track or "", led=_led(cfg, "music"),
+                    rule="music_playing", reason=f"Spotify is playing {track or 'music'}")
+
+
+def music_stopped(cfg: dict) -> Decision:
+    return Decision(face="neutral", text="", led=_led(cfg, "off"), rule="music_stopped",
+                    reason="the music stopped")
 
 
 def nothing_heard(cfg: dict) -> Decision:

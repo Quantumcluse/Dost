@@ -28,7 +28,7 @@ if str(ROOT) not in sys.path:
 
 import yaml  # noqa: E402
 
-from app import db, fusion, intent, link, simulator, speak, stt, weather  # noqa: E402
+from app import db, fusion, intent, jokes, link, simulator, speak, spotify, stt, weather  # noqa: E402
 
 APP_DIR = ROOT / "app"
 log = logging.getLogger("dost")
@@ -81,6 +81,18 @@ class Core:
             log.info("speech model ready in %.1f s", time.monotonic() - t)
         except Exception as e:  # noqa: BLE001 - typed commands still work
             log.error("speech model not loaded, voice is off: %s", e)
+
+        self.jokes = jokes.JokeBook(jokes.load())
+        self.pending_joke: dict | None = None      # told, waiting for "what?" or "why?"
+        self.pending_joke_at = 0.0
+
+        api_cfg = cfg["api"]
+        self.spotify = spotify.Spotify(
+            self.db.path.parent / "spotify.json",
+            redirect_uri=f"http://{api_cfg['host']}:{api_cfg['port']}/spotify/callback")
+        self.music_playing = False
+        self.music_track: str | None = None
+        self._music_checked = 0.0
 
         self._cmd_lock = threading.Lock()   # one command at a time
         self._mic_lock = threading.Lock()   # one laptop mic recording at a time
@@ -195,10 +207,41 @@ class Core:
         t0 = t0 if t0 is not None else time.monotonic()
         with self._cmd_lock:
             command, confidence, answer = intent.understand(text)
-            wx = self.get_weather() if command == "weather" else None
-            reading = self.link.last_reading
-            decision = fusion.decide(command, confidence, answer, reading, self.cfg, weather=wx)
+            if self._joke_waiting() and jokes.is_reveal(text) and \
+                    (command in ("unknown", "joke") or confidence < 0.6):
+                # "what?" / "why?" / "I don't know" after a joke: the punchline
+                decision = fusion.joke_answer(self.pending_joke, self.cfg)
+                command, confidence, answer = "joke", 1.0, self.pending_joke["a"]
+                self.pending_joke = None
+            else:
+                self.pending_joke = None
+                sure = confidence >= self.cfg["intent"]["confidence_min"]
+                wx = self.get_weather() if command == "weather" else None
+                joke = self.jokes.next() if command == "joke" and sure else None
+                music = self.spotify.handle(answer or "play") if command == "music" and sure else None
+                decision = fusion.decide(command, confidence, answer, self.link.last_reading,
+                                         self.cfg, weather=wx, joke=joke, music=music)
+                if decision.rule == "joke":
+                    self.pending_joke, self.pending_joke_at = joke, time.monotonic()
+                if music and music["ok"]:
+                    self.music_playing = music["action"] != "pause"
+                    self.music_track = music["track"] or self.music_track
             result = self._react(decision, text, source, t0, command, confidence, answer)
+        self.say(decision.say)
+        return result
+
+    def music(self, action: str, source: str = "dashboard") -> dict:
+        """A music action from a button ("play", "pause", "next", "play:<song>"):
+        Spotify, then Dost's face, like a spoken music command."""
+        t0 = time.monotonic()
+        with self._cmd_lock:
+            self.pending_joke = None
+            music = self.spotify.handle(action)
+            decision = fusion.music_decision(music, self.cfg)
+            if music["ok"]:
+                self.music_playing = music["action"] != "pause"
+                self.music_track = music["track"] or self.music_track
+            result = self._react(decision, action, source, t0, "music", 1.0, action)
         self.say(decision.say)
         return result
 
@@ -267,9 +310,42 @@ class Core:
         self.last_result = result
         return result
 
+    def _joke_waiting(self) -> bool:
+        return self.pending_joke is not None and \
+            time.monotonic() - self.pending_joke_at <= self.cfg["jokes"]["answer_within_s"]
+
+    def _check_music(self):
+        """Asks Spotify what's playing every few seconds. While a song plays, the music
+        face comes back a little after any other answer; when it stops, Dost goes neutral."""
+        sp = self.cfg["spotify"]
+        now = time.monotonic()
+        if not self.spotify.connected or now - self._music_checked < sp["check_s"]:
+            return
+        self._music_checked = now
+        st = self.spotify.status(max_age=sp["check_s"] - 0.5)
+        if st["error"]:
+            return
+        with self._cmd_lock:
+            self.music_playing, self.music_track = st["playing"], st["track"]
+            face = self.last_decision.face if self.last_decision else None
+            quiet = time.monotonic() - self.last_command_at >= sp["music_face_after_s"]
+            decision = None
+            if st["playing"] and face != "music" and quiet and not self._joke_waiting():
+                decision = fusion.music_playing(st["track"], self.cfg)
+            elif not st["playing"] and face == "music":
+                decision = fusion.music_stopped(self.cfg)
+            if decision and self.link.connected:
+                self.link.send(decision.to_message())
+                self.last_decision = decision
+                self.asleep = False
+
     def _idle_loop(self):
         while not self._stop.wait(1.0):
-            if self.asleep or not self.link.connected:
+            try:
+                self._check_music()
+            except Exception:  # noqa: BLE001 - never stop the idle loop
+                log.exception("music check failed")
+            if self.asleep or self.music_playing or not self.link.connected:
                 continue
             idle_s = time.monotonic() - self.last_command_at
             decision = fusion.idle_decision(idle_s, self.link.last_reading, self.cfg)
@@ -297,6 +373,9 @@ class Core:
             "rule": d.rule if d else None,
             "reason": d.reason if d else None,
             "asleep": self.asleep,
+            "joke_waiting": self._joke_waiting(),
+            "music_playing": self.music_playing,
+            "music_track": self.music_track,
         }
 
 
