@@ -1,0 +1,22 @@
+# Soft, calm colours for the dashboard. Streamlit reads this when it is started from
+# the repository folder (build\run_dashboard.bat does that).
+
+[theme]
+base = "light"
+primaryColor = "#6f86d6"
+backgroundColor = "#f7f8fc"
+secondaryBackgroundColor = "#eef1f8"
+textColor = "#2f3441"
+borderColor = "#e3e7f1"
+baseRadius = "large"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f5fa"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
