@@ -319,10 +319,14 @@ def test_joke_answer_says_only_the_answer(cfg):
     assert d.say == "No connection"
 
 
-def test_laugh_done_is_a_normal_face(cfg):
-    from app.fusion import laugh_done
-    d = laugh_done(cfg)
-    assert (d.face, d.text, d.rule) == ("neutral", "", "laugh_done")
+def test_resting_faces(cfg):
+    from app.fusion import rest
+    d = rest(False, None, False, cfg)
+    assert (d.face, d.text, d.led, d.rule) == ("happy", "", cfg["led"]["green"], "rest_awake")
+    d = rest(True, None, False, cfg)
+    assert (d.face, d.text, d.rule) == ("sleepy", "gonna take a nap...", "rest_asleep")
+    d = rest(True, "Robbers", True, cfg)
+    assert d.face == "music"
 
 
 def test_happy_is_green_and_angry_is_red(cfg):

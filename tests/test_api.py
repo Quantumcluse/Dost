@@ -406,7 +406,7 @@ def test_laugh_then_back_to_normal(api, core, monkeypatch):
     t = time.monotonic()
     d = api.post("/infer/text", json={"text": "why?"}).json()
     assert d["face"] == "laugh" and "ha ha" not in d["say"].lower()
-    assert wait_for(lambda: core.sim.face == "neutral", 4)
+    assert wait_for(lambda: core.sim.face == "happy" and core.sim.text == "", 4)
     assert time.monotonic() - t >= 0.9
     assert core.sim.text == ""
 
@@ -418,3 +418,41 @@ def test_new_command_while_laughing_is_kept(api, core, monkeypatch):
     api.post("/infer/text", json={"text": "be sad"})
     time.sleep(1.8)
     assert core.sim.face == "sad"
+
+
+@pytest.fixture
+def quick_answers(core, monkeypatch):
+    monkeypatch.setitem(core.cfg["idle"], "answer_s", 1)
+    monkeypatch.setitem(core.cfg["idle"], "light_change_s", 1)
+    yield
+    core.sim.set_room(light=2300)
+    wait_for(lambda: core._dark is False, 5)
+
+
+def test_answer_then_back_to_a_smile(api, core, quick_answers):
+    assert wait_for(lambda: core._dark is False, 5)
+    t = time.monotonic()
+    d = api.post("/infer/text", json={"text": "what is 12 times 7"}).json()
+    assert core.sim.text == d["text"]
+    assert wait_for(lambda: core.sim.face == "happy" and core.sim.text == "", 4)
+    assert time.monotonic() - t >= 0.9
+    assert api.get("/state").json()["rule"] == "rest_awake"
+    assert core.sim.led == core.cfg["led"]["green"]
+
+
+def test_answer_in_the_dark_then_back_to_a_nap(api, core, quick_answers):
+    core.sim.set_room(light=300)
+    assert wait_for(lambda: core.sim.face == "sleepy", 6)
+    api.post("/infer/text", json={"text": "what is 2 plus 2"})
+    assert core.sim.text == "2 + 2 = 4"
+    assert wait_for(lambda: core.sim.text == "gonna take a nap...", 4)
+    assert core.sim.face == "sleepy" and core.asleep
+
+
+def test_joke_question_waits_for_the_reply(api, core, quick_answers):
+    assert wait_for(lambda: core._dark is False, 5)
+    api.post("/infer/text", json={"text": "tell me a joke"})
+    time.sleep(1.8)
+    assert core.sim.face == "joke"
+    api.post("/infer/text", json={"text": "why"})
+    assert core.sim.face == "laugh"

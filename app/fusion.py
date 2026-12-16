@@ -251,10 +251,16 @@ def joke_answer(joke: dict, cfg: dict) -> Decision:
                     reason=f"the answer to: {joke['q']}")
 
 
-def laugh_done(cfg: dict) -> Decision:
-    """A few seconds after the punchline: back to a normal face."""
-    return Decision(face="neutral", text="", led=_led(cfg, "off"), buzz="none",
-                    rule="laugh_done", reason="finished laughing")
+def rest(dark: bool, music_track: str | None, music_on: bool, cfg: dict) -> Decision:
+    """Dost's resting face, shown a few seconds after an answer: the music face while a
+    song plays, sleepy in a dark room, otherwise a smile."""
+    if music_on:
+        return music_playing(music_track, cfg)
+    if dark:
+        return Decision(face="sleepy", led=_led(cfg, "off"), text=NAP_TEXT, buzz="none",
+                        rule="rest_asleep", reason="answer shown; the room is dark")
+    return face_light(Decision(face="happy", led=_led(cfg, "off"), text="", buzz="none",
+                               rule="rest_awake", reason="answer shown; back to normal"), cfg)
 
 
 MUSIC_PROBLEMS = {    # Spotify error code -> short text for the screen
