@@ -123,9 +123,12 @@ button[kind="secondary"] p, button[kind="secondaryFormSubmit"] p, a[kind="second
 .ov-right {display: grid; grid-template-rows: auto 1fr; gap: 20px;}
 .tiles {display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;}
 .tile {background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 18px 16px;
-  box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;}
+  box-shadow: var(--shadow); display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+  height: 152px; box-sizing: border-box; min-width: 0; overflow: hidden;}
+.tile .d-chip {min-width: 64px; justify-content: center;}
 .tile-top {display: flex; align-items: center; justify-content: space-between;}
-.tile-value {font-size: 2rem; font-weight: 800; color: var(--ink); letter-spacing: -0.03em; line-height: 1;}
+.tile-value {font-size: 2rem; font-weight: 800; color: var(--ink); letter-spacing: -0.03em; line-height: 1;
+  white-space: nowrap; font-variant-numeric: tabular-nums;}
 .tile-value small {font-size: .95rem; font-weight: 600; color: var(--muted); margin-left: 3px; letter-spacing: 0;}
 .meter {position: relative; height: 6px; border-radius: 999px; background: #f0eee8; overflow: visible;}
 .meter span {position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px;}
