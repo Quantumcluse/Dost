@@ -17,7 +17,8 @@ import random
 import threading
 import time
 
-FACES = {"happy", "sad", "sleepy", "confused", "hot", "neutral", "listening", "offline"}
+FACES = {"happy", "sad", "sleepy", "confused", "hot", "neutral", "listening", "offline",
+         "angry", "music", "joke", "laugh"}
 OFFLINE_AFTER_S = 10
 AUDIO_RATE = 16000
 
@@ -176,7 +177,7 @@ class FakeSerial:
         if face is not None:
             self.face = face if face in FACES else "neutral"
         if isinstance(msg.get("text"), str):
-            self.text = msg["text"][:21]
+            self.text = msg["text"][:120]   # like the firmware: a joke can be long
         if isinstance(msg.get("led"), list) and len(msg["led"]) == 3:
             self.led = [max(0, min(255, int(v))) if isinstance(v, (int, float)) else 0
                         for v in msg["led"]]

@@ -31,7 +31,7 @@
 // ---------- USB link ----------
 #define SERIAL_BAUD       921600
 #define SERIAL_RX_BUFFER  1024
-#define MSG_MAX_LEN       256
+#define MSG_MAX_LEN       384
 
 // ---------- Sensors ----------
 #define DHT_INTERVAL_MS     2000
@@ -44,7 +44,9 @@
 #define BLINK_MIN_MS       3000
 #define BLINK_MAX_MS       6000
 #define BLINK_DURATION_MS  150
-#define TEXT_MAX_CHARS     21
+#define TEXT_MAX_CHARS     21    // one line under a face
+#define TEXT_BUF_CHARS     120   // longest text kept (a joke fills the screen)
+#define ANIM_FRAME_MS      100   // music and laughing faces move this often
 
 // ---------- Buzzer ----------
 #define BEEP_MS      80

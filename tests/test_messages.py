@@ -158,7 +158,7 @@ def test_ids_count_up(rig):
 
 def test_unknown_face_shows_neutral(rig):
     sim, link, _ = rig
-    cmd_id = link.send({"face": "angry"})
+    cmd_id = link.send({"face": "dancing"})
     assert link.wait_ack(cmd_id, 2) is not None
     assert sim.face == "neutral"
 
