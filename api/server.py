@@ -17,17 +17,19 @@ from fastapi import FastAPI, HTTPException, Query, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 
+from api import interface, schemas
 from app import fusion, spotify, stt
 
 log = logging.getLogger("dost.api")
 
 MAX_WAV_BYTES = 10_000_000
 Command = Literal["weather", "math", "emotion", "room_status", "greeting", "music", "joke",
-                  "unknown"]
+                  "timer", "unknown"]
 
 
 class TextIn(BaseModel):
     text: str = Field(max_length=500, examples=["what is 12 times 7"])
+    source: Literal["api", "dashboard"] = "api"
 
     @field_validator("text")
     @classmethod
@@ -70,7 +72,9 @@ class SpotifySettingsIn(BaseModel):
 
 
 class MusicIn(BaseModel):
-    action: Literal["play", "pause", "resume", "next"] = "play"
+    action: Literal["play", "pause", "resume", "next", "previous"] = "play"
+    uri: str | None = Field(None, pattern=r"^spotify:track:[A-Za-z0-9]{1,40}$")
+    source: Literal["api", "dashboard"] = "api"
     song: str | None = Field(None, max_length=200, examples=["blinding lights"])
 
 
@@ -83,13 +87,17 @@ display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
 <div style="background:#fff;border-radius:16px;padding:32px 40px;max-width:460px;
 box-shadow:0 4px 20px rgba(60,70,110,.08);text-align:center">
 <h2 style="color:{colour};margin-top:0">{escape(title)}</h2><p>{escape(message)}</p>
-<p style="color:#8a90a2">You can close this tab and go back to the dashboard.</p></div></body></html>""",
+<p style="color:#8a90a2">You can close this tab and go back to Dost.</p></div></body></html>""",
         status_code=200 if ok else 400)
 
 
 def create_app(core) -> FastAPI:
-    """core: the running app.main.Core."""
+    """core: the running app.core.Core."""
     app = FastAPI(title="Dost API")
+    port = core.cfg["api"]["port"]
+    hosts = {f"{h}:{port}" for h in ("127.0.0.1", "localhost")}
+    dev = {f"http://{h}:5173" for h in ("127.0.0.1", "localhost")}      # npm run dev
+    interface.guard(app, hosts, {f"http://{h}" for h in hosts} | dev)
 
     @app.get("/health")
     def health():
@@ -103,12 +111,12 @@ def create_app(core) -> FastAPI:
             "database": str(core.db.path.resolve()),
         }
 
-    @app.post("/infer/text")
+    @app.post("/infer/text", response_model=schemas.Result)
     def infer_text(body: TextIn):
         """Typed command -> command type, confidence, answer, face."""
-        return core.handle_text(body.text, source="api")
+        return core.handle_text(body.text, source=body.source)
 
-    @app.post("/infer/audio")
+    @app.post("/infer/audio", response_model=schemas.Result)
     def infer_audio(file: UploadFile):
         """WAV file -> the same, plus the words heard."""
         data = file.file.read(MAX_WAV_BYTES + 1)
@@ -132,12 +140,12 @@ def create_app(core) -> FastAPI:
         return fusion.decide(body.command, body.confidence, body.answer,
                              body.reading.model_dump(), core.cfg, weather=wx).as_dict()
 
-    @app.get("/history")
+    @app.get("/history", response_model=list[schemas.Interaction])
     def history(limit: int = Query(20, ge=1, le=500)):
         """Latest commands, newest first."""
         return core.db.recent_interactions(limit)
 
-    @app.get("/state")
+    @app.get("/state", response_model=schemas.State)
     def state():
         """Live readings, current face, LED, servo, connection."""
         return core.state()
@@ -207,13 +215,16 @@ def create_app(core) -> FastAPI:
         core.spotify.disconnect()
         return spotify_settings()
 
-    @app.post("/spotify/play")
+    @app.post("/spotify/play", response_model=schemas.Result)
     def spotify_play(body: MusicIn):
         """Play a song (or resume), pause, or skip. Dost reacts as for a spoken command."""
+        if body.action == "play" and body.uri:
+            return core.music(f"play:{body.uri}", source=body.source)
         action = f"play:{body.song.strip()}" if body.action == "play" and body.song and \
             body.song.strip() else body.action
-        return core.music(action, source="api")
+        return core.music(action, source=body.source)
 
+    interface.add_routes(app, core)
     return app
 
 
@@ -221,7 +232,7 @@ def start(core, host: str, port: int) -> uvicorn.Server:
     """Runs the API on its own thread. If it can't start (port in use), that is
     logged and the rest of the program goes on."""
     server = uvicorn.Server(uvicorn.Config(create_app(core), host=host, port=port,
-                                           log_level="warning"))
+                                           log_level="warning", timeout_graceful_shutdown=2))
 
     def run():
         try:

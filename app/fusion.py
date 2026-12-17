@@ -54,6 +54,11 @@ def is_humid(reading, cfg) -> bool:
 
 
 def is_dark(reading, cfg) -> bool:
+    """The program keeps its own idea of dark or bright, which doesn't flicker at the
+    border, and adds it to the reading. Without it, the plain threshold decides."""
+    known = _get(reading, "dark")
+    if known is not None:
+        return known
     light = _get(reading, "light")
     return light is not None and light < cfg["room"]["dark_light"]
 
@@ -203,6 +208,13 @@ def _rules(command, confidence, answer, reading, cfg, weather, joke, music) -> D
     # 6. Room status
     if command == "room_status":
         temp, hum, light = (_get(reading, k) for k in ("temp", "hum", "light"))
+        if light is not None and temp is None and hum is None:
+            bright = "dark" if is_dark(reading, cfg) else "bright"
+            return Decision(face="confused", buzz="double", led=off,
+                            text=f"Only light: {bright}",
+                            say=f"My thermometer isn't working, so I can't feel the temperature. "
+                                f"But I can see that the room is {bright}.",
+                            rule="room_no_temp", reason="the temperature sensor gives no valid reading")
         if temp is None or hum is None:
             return Decision(face="confused", buzz="double", led=off,
                             text="No readings yet", say="I don't have any room readings yet.",
@@ -251,16 +263,11 @@ def joke_answer(joke: dict, cfg: dict) -> Decision:
                     reason=f"the answer to: {joke['q']}")
 
 
-def rest(dark: bool, music_track: str | None, music_on: bool, cfg: dict) -> Decision:
-    """Dost's resting face, shown a few seconds after an answer: the music face while a
-    song plays, sleepy in a dark room, otherwise a smile."""
-    if music_on:
-        return music_playing(music_track, cfg)
-    if dark:
-        return Decision(face="sleepy", led=_led(cfg, "off"), text=NAP_TEXT, buzz="none",
-                        rule="rest_asleep", reason="answer shown; the room is dark")
-    return face_light(Decision(face="happy", led=_led(cfg, "off"), text="", buzz="none",
-                               rule="rest_awake", reason="answer shown; back to normal"), cfg)
+def rest_look(cfg: dict, text: str = "") -> Decision:
+    """When nothing is going on (config: idle.rest_face)."""
+    return face_light(Decision(face=cfg["idle"].get("rest_face", "neutral"),
+                               led=_led(cfg, "off"), text=text, buzz="none",
+                               rule="rest_awake", reason="nothing is going on"), cfg)
 
 
 MUSIC_PROBLEMS = {    # Spotify error code -> short text for the screen
@@ -270,6 +277,7 @@ MUSIC_PROBLEMS = {    # Spotify error code -> short text for the screen
     "premium": "Needs Premium",
     "not_found": "Song not found",
     "network": "No internet",
+    "rate_limited": "Spotify needs a break",
 }
 
 
@@ -286,6 +294,10 @@ def music_decision(music: dict | None, cfg: dict) -> Decision:
     if action == "pause":
         return Decision(face="neutral", text="Paused", led=_led(cfg, "off"), say="Paused.",
                         rule="music_pause", reason="music paused on Spotify")
+    if action == "previous":
+        return Decision(face="music", text="Previous song", led=_led(cfg, "music"),
+                        say="Going back.", rule="music_previous",
+                        reason="went back to the previous song")
     if action == "next":
         return Decision(face="music", text="Next song", led=_led(cfg, "music"),
                         say="Next song.", rule="music_next", reason="skipped to the next song")
@@ -302,11 +314,6 @@ def music_playing(track: str | None, cfg: dict) -> Decision:
     """Spotify is playing: the music face comes back after other answers."""
     return Decision(face="music", text=track or "", led=_led(cfg, "music"),
                     rule="music_playing", reason=f"Spotify is playing {track or 'music'}")
-
-
-def music_stopped(cfg: dict) -> Decision:
-    return Decision(face="neutral", text="", led=_led(cfg, "off"), rule="music_stopped",
-                    reason="the music stopped")
 
 
 def nothing_heard(cfg: dict) -> Decision:
@@ -336,16 +343,48 @@ def light_wake(reading: dict | None, cfg: dict) -> Decision:
                            f"(light {_get(reading, 'light')} >= {cfg['room']['dark_light']})"), cfg)
 
 
-def awake_done(cfg: dict) -> Decision:
-    """A few seconds after waking up: the text goes away."""
-    return face_light(Decision(face="happy", led=_led(cfg, "off"), text="", buzz="none",
-                    rule="awake", reason="awake"), cfg)
+def listening_look(mic: str) -> Decision:
+    return Decision(face="listening", text="", buzz="none", rule="listening",
+                    reason=f"recording from {'Dost' if mic == 'dost' else 'the laptop'}'s mic")
 
 
-def idle_decision(seconds_since_command: float, reading: dict | None, cfg: dict) -> Decision | None:
-    """No command for 2 min in a dark room: falls asleep (sleepy face, light off)."""
-    if seconds_since_command >= cfg["idle"]["sleep_after_s"] and is_dark(reading, cfg):
-        return Decision(face="sleepy", led=_led(cfg, "off"), text=NAP_TEXT, buzz="none",
-                        rule="idle_asleep",
-                        reason=f"no command for {cfg['idle']['sleep_after_s']} s and the room is dark")
-    return None
+def thinking_look(why: str) -> Decision:
+    return Decision(face="thinking", text="", buzz="none", rule="thinking", reason=why)
+
+
+def petted(cfg: dict) -> Decision:
+    return Decision(face="love", text="", buzz="none", led=[200, 40, 90], rule="pet",
+                    reason="someone petted Dost")
+
+
+def welcome_back(away_min: float, cfg: dict) -> Decision:
+    return Decision(face="happy", text="You're back!", buzz="none", led=_led(cfg, "green"),
+                    say="Oh, you're back!", rule="welcome_back",
+                    reason=f"you were away for {away_min:.0f} minutes")
+
+
+def timer_decision(action: str, kind: str, time_words: str, time_short: str, cfg: dict) -> Decision:
+    """action: set, done, cancelled, none (nothing running), left or how_long."""
+    off, name = _led(cfg, "off"), "focus session" if kind == "focus" else "timer"
+    if action == "set":
+        say = f"Focus time. {time_words}. I'll keep quiet." if kind == "focus" else \
+            f"Okay, {time_words}. I'm counting."
+        return Decision(face="happy", text=f"{'Focus' if kind == 'focus' else 'Timer'} {time_short}",
+                        say=say, buzz="short", led=off, rule=f"{kind}_start",
+                        reason=f"{name} for {time_words}")
+    if action == "done":
+        return Decision(face="happy", text="Time's up!" if kind == "timer" else "Well done!",
+                        say="Time's up!" if kind == "timer" else "You did it! Focus session finished.",
+                        buzz="alert", led=_led(cfg, "orange"), rule=f"{kind}_done",
+                        reason=f"the {name} is over")
+    if action == "cancelled":
+        return Decision(face="neutral", text="Timer off", say=f"Okay, {name} cancelled.", led=off,
+                        rule="timer_cancelled", reason=f"{name} cancelled")
+    if action == "left":
+        return Decision(face="happy", text=f"{time_short} left", say=f"{time_words} left.", led=off,
+                        rule="timer_left", reason=f"{time_words} left on the {name}")
+    if action == "how_long":
+        return Decision(face="confused", text="How long?", say="For how long? Say, set a timer "
+                        "for ten minutes.", led=off, rule="timer_how_long", reason="no time was given")
+    return Decision(face="confused", text="No timer", say="No timer is running.", led=off,
+                    rule="timer_none", reason="no timer is running")

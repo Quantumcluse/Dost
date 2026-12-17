@@ -10,8 +10,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.server import create_app
-from app import speak, stt, weather
+from app import stt, weather
 from app.main import Core, load_config
+from app.voice import silent_voice
+
+URL = "http://127.0.0.1:8000"       # the only address the API answers to
 
 WEATHER = {"temp": 8.0, "code": 0, "desc": "Clear", "time": "2026-12-15T12:00:00",
            "cached": False, "age_min": 0.0}
@@ -42,10 +45,13 @@ def core(tmp_path_factory):
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(stt, "load", lambda *a: None)
         mp.setattr(stt, "is_loaded", lambda: True)
-        mp.setattr(speak, "speak", lambda text: None)
         mp.setattr(weather, "get_weather", lambda: dict(WEATHER))
         mp.setattr(weather, "saved_path", weather.saved_path)   # put back afterwards
-        c = Core(load_config(), sim=True, db_path=tmp_path_factory.mktemp("db") / "dost.db")
+        cfg = load_config()
+        voice = silent_voice(cfg["speak"])
+        voice.player = lambda *a: True      # says everything in no time
+        cfg["idle"].update(moments=False, after_speech_s=0)
+        c = Core(cfg, sim=True, db_path=tmp_path_factory.mktemp("db") / "dost.db", voice=voice)
         c.start()
         assert wait_for(lambda: c.link.last_reading)
         yield c
@@ -55,7 +61,7 @@ def core(tmp_path_factory):
 @pytest.fixture
 def api(core, monkeypatch):
     monkeypatch.setattr(stt, "transcribe", lambda audio: "what is 12 times 7")
-    return TestClient(create_app(core))
+    return TestClient(create_app(core), base_url=URL)
 
 
 @pytest.fixture
@@ -70,7 +76,11 @@ def unplugged(core):
 def test_only_the_planned_endpoints(api):
     assert set(api.get("/openapi.json").json()["paths"]) == {
         "/health", "/infer/text", "/infer/audio", "/decision", "/history", "/state", "/listen",
-        "/spotify/status", "/spotify/settings", "/spotify/disconnect", "/spotify/play"}
+        "/spotify/status", "/spotify/settings", "/spotify/disconnect", "/spotify/play",
+        # V3
+        "/events", "/interactions", "/readings", "/analytics", "/journal", "/export/{table}.csv",
+        "/device/react", "/device/{action}", "/timer", "/settings", "/voice", "/voice/say",
+        "/voice/stop", "/weather", "/spotify/search", "/logs"}
     assert api.get("/docs").status_code == 200
 
 
@@ -122,7 +132,8 @@ def test_infer_audio_silent(api, monkeypatch):
     r = api.post("/infer/audio", files={"file": ("a.wav", wav(0), "audio/wav")})
     assert r.status_code == 200
     d = r.json()
-    assert (d["heard"], d["say"], d["rule"]) == ("", "I didn't hear anything", "nothing_heard")
+    assert (d["heard"], d["text"], d["rule"]) == ("", "Didn't hear anything", "nothing_heard")
+    assert d["say"]
 
 
 def test_infer_audio_not_a_wav(api):
@@ -199,7 +210,7 @@ def test_touch_starts_the_same_flow(api, core, monkeypatch):
 
 
 def test_listen_laptop_mic_one_at_a_time(api, core, monkeypatch):
-    def record(sec):
+    def record(sec, device=None):
         time.sleep(0.3)
         return bytes(32000)
     monkeypatch.setattr(stt, "record_laptop_mic", record)
@@ -211,7 +222,7 @@ def test_listen_laptop_mic_one_at_a_time(api, core, monkeypatch):
 
 
 def test_listen_laptop_mic_missing(api, core, monkeypatch):
-    def record(sec):
+    def record(sec, device=None):
         raise OSError("no mic")
     monkeypatch.setattr(stt, "record_laptop_mic", record)
     last = core.db.recent_interactions(1)[0]["id"]
@@ -366,9 +377,9 @@ def test_dark_then_bright(api, core, quick_light):
     t = time.monotonic()
     assert wait_for(lambda: core.sim.text == "", 6)
     assert time.monotonic() - t >= quick_light["awake_text_s"] - 0.3
-    assert core.sim.face == "happy"
-    rules = [h["rule"] for h in api.get("/history?limit=3").json()]
-    assert rules == ["awake", "light_awake", "light_asleep"]
+    assert core.sim.face == "neutral"
+    rules = [h["rule"] for h in api.get("/history?limit=2").json()]
+    assert rules == ["light_awake", "light_asleep"]
 
 
 def test_short_shadow_does_not_send_dost_to_sleep(api, core, quick_light):
@@ -397,7 +408,7 @@ def test_flicker_after_waking_does_not_send_dost_back_to_sleep(api, core, quick_
     time.sleep(0.6)
     core.sim.set_room(light=2300)
     time.sleep(quick_light["light_change_s"] + 1)
-    assert not core.asleep and core.sim.face == "happy"
+    assert not core.asleep and core.sim.face in ("happy", "neutral")
 
 
 def test_laugh_then_back_to_normal(api, core, monkeypatch):
@@ -406,9 +417,8 @@ def test_laugh_then_back_to_normal(api, core, monkeypatch):
     t = time.monotonic()
     d = api.post("/infer/text", json={"text": "why?"}).json()
     assert d["face"] == "laugh" and "ha ha" not in d["say"].lower()
-    assert wait_for(lambda: core.sim.face == "happy" and core.sim.text == "", 4)
+    assert wait_for(lambda: core.sim.face == "neutral" and core.sim.text == "", 4)
     assert time.monotonic() - t >= 0.9
-    assert core.sim.text == ""
 
 
 def test_new_command_while_laughing_is_kept(api, core, monkeypatch):
@@ -429,15 +439,15 @@ def quick_answers(core, monkeypatch):
     wait_for(lambda: core._dark is False, 5)
 
 
-def test_answer_then_back_to_a_smile(api, core, quick_answers):
+def test_answer_then_back_to_rest(api, core, quick_answers):
     assert wait_for(lambda: core._dark is False, 5)
     t = time.monotonic()
     d = api.post("/infer/text", json={"text": "what is 12 times 7"}).json()
     assert core.sim.text == d["text"]
-    assert wait_for(lambda: core.sim.face == "happy" and core.sim.text == "", 4)
+    assert wait_for(lambda: core.sim.face == "neutral" and core.sim.text == "", 4)
     assert time.monotonic() - t >= 0.9
     assert api.get("/state").json()["rule"] == "rest_awake"
-    assert core.sim.led == core.cfg["led"]["green"]
+    assert core.sim.led == [0, 0, 0]
 
 
 def test_answer_in_the_dark_then_back_to_a_nap(api, core, quick_answers):

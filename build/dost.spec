@@ -44,7 +44,7 @@ COLLECT(exe, a.binaries, a.datas, name="dost")
 
 # next to the .exe
 (OUT / "app").mkdir(exist_ok=True)
-for name in ("config.yaml", "intents.yaml"):
+for name in ("config.yaml", "intents.yaml", "jokes.yaml", "lines.yaml"):
     shutil.copy2(ROOT / "app" / name, OUT / "app" / name)
 for folder, repo in MODELS.items():
     cached = snapshot_download(repo, ignore_patterns=UNUSED)

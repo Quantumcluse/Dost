@@ -1,0 +1,69 @@
+# Different ways for Dost to say the same thing. The key is the decision rule.
+# One is picked at random, never the same twice in a row. Add as many as you like.
+# {name} parts are filled in by the program; keep them.
+
+greeting:
+  - Hi! Nice to see you.
+  - Hello! I was hoping you'd say something.
+  - Hey! All systems go.
+  - Oh, hi! You found me.
+  - Hello, hello! Desk report. Everything is in order.
+
+greeting_dark:
+  - Hi. It's a bit dark in here.
+  - Oh, hi. I was nearly asleep.
+  - Hello. Is it night already?
+
+low_confidence:
+  - Can you say that again?
+  - Hmm, I didn't get that one. Say it again?
+  - My circuits missed that. One more time?
+  - Sorry, what was that?
+
+nothing_heard:
+  - I didn't hear anything.
+  - I was listening, but it was very quiet.
+  - Nothing reached my ears. Try again?
+
+math_error:
+  - Sorry, I can't do that.
+  - That one breaks my calculator.
+  - Nope. Even I can't work that out.
+
+weather_unavailable:
+  - Sorry, I can't get the weather.
+  - The weather isn't answering me right now.
+
+music_pause:
+  - Paused.
+  - Okay, quiet time.
+  - Headphones off.
+
+music_next:
+  - Next song.
+  - Skipping.
+  - Okay, next one.
+
+music_resume:
+  - Okay, playing.
+  - Music time!
+  - Headphones on.
+
+timer_done:
+  - Time's up!
+  - Ding! Your timer is finished.
+  - That's it, time's up.
+
+focus_start:
+  - Focus time. {time}. I'll keep quiet.
+  - Okay, {time} of focus. Heads down, both of us.
+
+focus_done:
+  - You did it! Focus session finished.
+  - And done! That was a good session. Stretch a little.
+
+welcome_back:
+  - Oh, you're back!
+  - There you are! I kept the desk safe.
+  - Welcome back. Nothing exploded.
+  - You're back! I only pressed a few buttons.

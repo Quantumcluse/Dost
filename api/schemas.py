@@ -1,0 +1,211 @@
+"""The shapes of the API's replies. web/src/live/api.ts is generated from these
+(npm run types), so the interface and the program can't disagree unnoticed."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel
+
+Face = Literal["neutral", "happy", "sad", "sleepy", "confused", "hot", "listening", "offline",
+               "angry", "music", "joke", "laugh", "smug", "curious", "thinking", "love"]
+Activity = Literal["idle", "listening", "thinking", "speaking"]
+SensorStatus = Literal["valid", "invalid", "missing", "stale", "disconnected"]
+
+
+class Sensor(BaseModel):
+    value: float | None
+    status: SensorStatus
+    age_s: float | None
+
+
+class Sensors(BaseModel):
+    temp: Sensor
+    hum: Sensor
+    light: Sensor
+    dark: bool | None
+
+
+class Speech(BaseModel):
+    text: str
+    duration_ms: int
+    started_at: float
+
+
+class SpeechEvent(Speech):
+    loudness: list[float]
+    step_ms: int
+
+
+class Music(BaseModel):
+    playing: bool
+    track: str | None
+    artist: str | None
+    image: str | None
+    device: str | None
+    uri: str | None
+    progress_ms: int | None
+    duration_ms: int | None
+    at: float | None            # when progress_ms was read (seconds since 1970)
+    connected: bool
+    configured: bool
+    account: str | None
+
+
+class TimerState(BaseModel):
+    kind: Literal["timer", "focus"]
+    total_s: int
+    ends_at: float
+
+
+class Device(BaseModel):
+    connected: bool
+    simulator: bool
+    port: str | None
+    firmware: str | None
+    proto: int
+    last_ack_ms: float | None
+    last_touch: float | None
+
+
+class Problem(BaseModel):
+    code: str
+    message: str
+
+
+class State(BaseModel):
+    connected: bool
+    reading: dict | None
+    face: Face
+    text: str
+    led: list[int] | None
+    servo: str | int | None
+    buzz: str | None
+    rule: str
+    reason: str
+    asleep: bool
+    joke_waiting: bool
+    music_playing: bool
+    music_track: str | None
+    activity: Activity
+    layer: str
+    listen_until: float | None
+    speech: Speech | None
+    music: Music
+    timer: TimerState | None
+    device: Device
+    sensors: Sensors
+    problems: list[Problem]
+    voice_on: bool
+
+
+class Interaction(BaseModel):
+    id: int
+    ts: str
+    source: str | None
+    heard: str | None
+    command: str | None
+    confidence: float | None
+    answer: str | None
+    rule: str | None
+    face: str | None
+    response_ms: float | None
+    error: str | None
+
+
+class Result(BaseModel):
+    heard: str
+    command: str
+    confidence: float
+    answer: str | None
+    face: Face
+    text: str
+    say: str
+    rule: str
+    reason: str
+    led: list[int] | None
+    servo: str | int | None
+    buzz: str
+    response_ms: float | None
+    error: str | None
+
+
+class Series(BaseModel):
+    start: float
+    step_s: float
+    temp: list[float | None]
+    hum: list[float | None]
+    light: list[float | None]
+
+
+class Count(BaseModel):
+    name: str | int
+    count: int
+
+
+class ResponseTime(BaseModel):
+    count: int
+    median: float | None
+    slowest: float | None
+
+
+class Analytics(BaseModel):
+    days: int
+    commands: int
+    spoken: int
+    not_understood: int
+    errors: int
+    typed_ms: ResponseTime
+    voice_ms: ResponseTime
+    commands_by_type: list[Count]
+    faces: list[Count]
+    by_hour: list[Count]
+    by_day: list[Count]
+
+
+class JournalDay(BaseModel):
+    date: str
+    lines: list[str]
+
+
+class Weather(BaseModel):
+    place: str
+    temp: float
+    code: int
+    desc: str
+    time: str
+    cached: bool
+    age_min: float
+
+
+class Track(BaseModel):
+    uri: str
+    track: str
+    artist: str
+    album: str | None
+    image: str | None
+    duration_ms: int | None
+
+
+class LogLine(BaseModel):
+    at: float
+    level: str
+    name: str
+    message: str
+
+
+class VoiceEngine(BaseModel):
+    name: str
+    label: str
+
+
+class VoiceInfo(BaseModel):
+    engine: str | None
+    label: str
+    available: list[VoiceEngine]
+    outputs: list[str]
+    inputs: list[str]
+
+
+class Ok(BaseModel):
+    ok: bool = True

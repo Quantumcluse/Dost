@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.fusion import (Decision, decide, idle_decision, joke_answer, music_decision,
-                        music_playing, music_stopped, weather_face)
+from app.fusion import (Decision, decide, joke_answer, music_decision,
+                        music_playing, weather_face)
 from app.math_solver import ERROR_TEXT
 
 COMFY = {"temp": 24.0, "hum": 45.0, "light": 2300, "ok": True}
@@ -174,21 +174,6 @@ def test_greeting_no_readings_is_normal(cfg):
     assert decide("greeting", 0.9, None, None, cfg).rule == "greeting"
 
 
-# ----- 9. Idle -----
-
-def test_idle_dark_falls_asleep(cfg):
-    d = idle_decision(cfg["idle"]["sleep_after_s"], DARK, cfg)
-    assert (d.face, d.led, d.rule) == ("sleepy", cfg["led"]["off"], "idle_asleep")
-
-
-def test_idle_not_long_enough(cfg):
-    assert idle_decision(cfg["idle"]["sleep_after_s"] - 1, DARK, cfg) is None
-
-
-def test_idle_bright_room_stays_awake(cfg):
-    assert idle_decision(10_000, COMFY, cfg) is None
-
-
 # ----- message shape -----
 
 ALLOWED_FACES = {"happy", "sad", "sleepy", "confused", "hot", "neutral", "listening", "offline",
@@ -295,38 +280,22 @@ def test_music_without_spotify(cfg):
 
 def test_music_face_comes_and_goes(cfg):
     assert music_playing("Song", cfg).face == "music"
-    assert music_stopped(cfg).face == "neutral"
 
 
 def test_light_sleep_and_wake(cfg):
-    from app.fusion import awake_done, light_sleep, light_wake
+    from app.fusion import light_sleep, light_wake
     d = light_sleep(DARK, cfg)
     assert (d.face, d.text, d.led, d.rule) == ("sleepy", "gonna take a nap...", cfg["led"]["off"],
                                                "light_asleep")
     d = light_wake(COMFY, cfg)
     assert (d.face, d.text, d.rule) == ("happy", "I AM AWAKE!", "light_awake")
-    assert awake_done(cfg).text == ""
     for d in (light_sleep(DARK, cfg), light_wake(COMFY, cfg)):
         assert len(d.text) <= 21
-
-
-def test_idle_sleep_says_nap(cfg):
-    assert idle_decision(cfg["idle"]["sleep_after_s"], DARK, cfg).text == "gonna take a nap..."
 
 
 def test_joke_answer_says_only_the_answer(cfg):
     d = joke_answer(JOKE, cfg)
     assert d.say == "No connection"
-
-
-def test_resting_faces(cfg):
-    from app.fusion import rest
-    d = rest(False, None, False, cfg)
-    assert (d.face, d.text, d.led, d.rule) == ("happy", "", cfg["led"]["green"], "rest_awake")
-    d = rest(True, None, False, cfg)
-    assert (d.face, d.text, d.rule) == ("sleepy", "gonna take a nap...", "rest_asleep")
-    d = rest(True, "Robbers", True, cfg)
-    assert d.face == "music"
 
 
 def test_happy_is_green_and_angry_is_red(cfg):
@@ -338,11 +307,29 @@ def test_happy_is_green_and_angry_is_red(cfg):
 
 
 def test_waking_up_happy_is_green(cfg):
-    from app.fusion import awake_done, light_wake
+    from app.fusion import light_wake
     assert light_wake(COMFY, cfg).led == cfg["led"]["green"]
-    assert awake_done(cfg).led == cfg["led"]["green"]
 
 
 def test_face_colours_can_be_turned_off(cfg):
     cfg = {**cfg, "face_led": {}}
     assert decide("emotion", 0.9, "happy", COMFY, cfg).led == cfg["led"]["off"]
+
+
+def test_resting_face_is_a_setting(cfg):
+    from app.fusion import rest_look
+    d = rest_look(cfg)
+    assert (d.face, d.text, d.led, d.rule) == ("neutral", "", [0, 0, 0], "rest_awake")
+    smiling = {**cfg, "idle": {**cfg["idle"], "rest_face": "happy"}}
+    assert (rest_look(smiling).face, rest_look(smiling).led) == ("happy", cfg["led"]["green"])
+
+
+def test_broken_thermometer_is_admitted(cfg):
+    d = decide("room_status", 0.9, None, {"temp": None, "hum": None, "light": 2300}, cfg)
+    assert d.rule == "room_no_temp" and "isn't working" in d.say and "bright" in d.say
+
+
+def test_known_darkness_wins_over_the_threshold(cfg):
+    between = {"temp": 24.0, "hum": 45.0, "light": 500}
+    assert decide("greeting", 0.9, None, {**between, "dark": True}, cfg).rule == "greeting_dark"
+    assert decide("greeting", 0.9, None, {**between, "dark": False}, cfg).rule == "greeting"

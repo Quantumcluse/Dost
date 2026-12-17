@@ -1,0 +1,67 @@
+"""Small moments that make Dost look alive when nothing is going on: a smug look, a curious
+glance, a quick smile. The laptop decides when, so the desk and the screen do it together.
+Blinking and breathing are not here; each body does those by itself."""
+
+from __future__ import annotations
+
+import random
+import time
+from typing import Callable
+
+from app.fusion import Decision
+
+# seconds between two moments
+LIVELINESS = {"calm": (120, 300), "normal": (45, 120), "lively": (20, 50)}
+QUIET_FIRST_S = 15          # nothing before it has been quiet this long
+AFTER_PROBLEM_S = 20        # a smug look right after a failure would be rude
+
+MOMENTS = {                 # face -> (how long, how often)
+    "smug": (2.5, 5),
+    "curious": (2.2, 3),
+    "happy": (2.0, 2),
+}
+
+
+class IdleDirector:
+    def __init__(self, liveliness: str = "normal", rng: random.Random | None = None,
+                 clock: Callable[[], float] = time.monotonic):
+        self.rng = rng or random.Random()
+        self.clock = clock
+        self.liveliness = liveliness
+        self._last: str | None = None
+        self._problem_at = -1e9
+        self._quiet_since = clock()
+        self._next = self._plan()
+
+    def _plan(self) -> float:
+        low, high = LIVELINESS.get(self.liveliness, LIVELINESS["normal"])
+        return self.clock() + self.rng.uniform(low, high)
+
+    def busy(self, problem: bool = False) -> None:
+        """Something more important is going on."""
+        self._quiet_since = self.clock()
+        if problem:
+            self._problem_at = self._quiet_since
+
+    def light_changed(self) -> None:
+        """Someone moved, or a lamp went on: look at it soon."""
+        if self._last != "curious":
+            self._next = min(self._next, self.clock() + 1)
+            self._want = "curious"
+
+    _want: str | None = None
+
+    def next(self) -> tuple[Decision, float] | None:
+        """A moment to show now, or None. Call often, only while Dost is resting."""
+        now = self.clock()
+        if now - self._quiet_since < QUIET_FIRST_S or now < self._next:
+            return None
+        choices = [m for m in MOMENTS if m != self._last]
+        if now - self._problem_at < AFTER_PROBLEM_S:
+            choices = [m for m in choices if m != "smug"] or ["curious"]
+        face = self._want if self._want in choices else \
+            self.rng.choices(choices, [MOMENTS[m][1] for m in choices])[0]
+        self._want, self._last = None, face
+        self._next = self._plan()
+        return Decision(face=face, led=[0, 0, 0], rule=f"idle_{face}",
+                        reason="nothing is going on"), MOMENTS[face][0]

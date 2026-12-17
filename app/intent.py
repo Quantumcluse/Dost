@@ -2,8 +2,8 @@
 
 all-MiniLM-L6-v2 finds the example sentence in intents.yaml closest in meaning to
 what was said; how close it is becomes the confidence. Shortcut: a number plus a
-word like "plus" or "times" means it's math, and "play ...", "pause" or "next song"
-means music.
+word like "plus" or "times" means it's math, "play ...", "pause" or "next song" means
+music, and "timer" or "focus session" means a timer.
 
 Contract: understand(text) -> (command, confidence, answer)
 """
@@ -15,14 +15,15 @@ from pathlib import Path
 
 import yaml
 
-from app import math_solver, spotify
+from app import math_solver, spotify, timers
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = APP_DIR.parent
 DEFAULT_INTENTS = APP_DIR / "intents.yaml"
 DEFAULT_MODEL = "all-MiniLM-L6-v2"
 
-COMMANDS = ("weather", "math", "emotion", "room_status", "greeting", "music", "joke", "unknown")
+COMMANDS = ("weather", "math", "emotion", "room_status", "greeting", "music", "joke", "timer",
+            "unknown")
 
 # words that name a face for the "emotion" command
 EMOTION_WORDS = {
@@ -78,6 +79,8 @@ class IntentMatcher:
         text = (text or "").strip()
         if not text:
             return "unknown", 0.0
+        if timers.parse(text):              # "set a timer for ten minutes"
+            return "timer", 1.0
         if math_solver.looks_like_math(text):
             return "math", 1.0
         if spotify.parse_command(text):     # "play ...", "pause", "next song"

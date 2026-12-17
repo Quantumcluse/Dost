@@ -1,0 +1,892 @@
+"""Everything Dost's laptop program does, in one object. app/main.py starts it and the API
+(api/server.py) wraps it.
+
+Nothing here decides a face directly. Each part makes a claim on the Companion
+(app/companion.py); _show() sends the winner to the desk and _publish() to the screen, so
+the two bodies cannot disagree.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import logging
+import sys
+import threading
+import time
+from pathlib import Path
+
+import yaml
+
+from app import (db, events, fusion, idle, intent, jokes, lines, link, presence, settings,
+                 simulator, spotify, stt, timers, weather)
+from app.companion import Companion, Layer
+from app.voice import Voice
+
+if getattr(sys, "frozen", False):
+    ROOT = Path(sys.executable).resolve().parent    # the .exe folder
+else:
+    ROOT = Path(__file__).resolve().parent.parent
+APP_DIR = ROOT / "app"
+log = logging.getLogger("dost")
+
+# faces the first firmware doesn't know -> the closest one it has
+OLD_FIRMWARE_FACE = {"thinking": "neutral", "curious": "neutral", "smug": "happy", "love": "happy"}
+AUDIO_LATE_S = 4        # a recording may arrive this long after it should have ended
+QUICK_S = 0.25          # work faster than this shows no thinking face
+
+# how a line is spoken (app/voice): by rule, else by face
+STYLES = {
+    "greeting": "greeting", "greeting_dark": "sleepy", "welcome_back": "greeting",
+    "joke": "joke", "joke_answer": "punchline",
+    "timer_done": "notice", "focus_done": "notice",
+    "confused": "sorry", "sad": "sorry", "music": "music", "sleepy": "sleepy",
+}
+
+
+def load_config(path: str | Path = APP_DIR / "config.yaml") -> dict:
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def model_path(name: str) -> str:
+    """A copy in the models folder (next to the .exe) wins over a download."""
+    local = ROOT / "models" / name
+    return str(local) if local.exists() else name
+
+
+class Core:
+    def __init__(self, cfg: dict, sim: bool = False, port: str | None = None,
+                 db_path: str | Path | None = None, voice: Voice | None = None):
+        self.cfg = cfg
+        self.db = db.Database(db_path or ROOT / cfg["db"]["path"])
+        data = self.db.path.parent
+        self.settings = settings.Settings(cfg, data / "settings.json")
+        weather.saved_path = data / "weather.json"
+        weather.configure(cfg["weather"])
+
+        self._lock = threading.RLock()      # the claims and everything shown
+        self._ai_lock = threading.Lock()    # one sentence at a time through the model
+        self._mic_lock = threading.Lock()   # one laptop mic recording at a time
+        self._stop = threading.Event()
+        self._tick_thread: threading.Thread | None = None
+
+        self.hub = events.Hub()
+        self.companion = Companion(fusion.rest_look(cfg))
+        self.idle = idle.IdleDirector(cfg["idle"]["liveliness"])
+        self.presence = presence.Presence(cfg["presence"]["away_min"])
+        self.lines = lines.Lines(APP_DIR / "lines.yaml")
+        self.problems: dict[str, str] = {}
+
+        self._shown: tuple | None = None    # what the desk shows; None: unknown, send again
+        self._sync_at: float | None = None  # when to bring the desk up to date
+        self._dost_records = False          # the firmware draws its own listening face
+        self._listen_until = 0.0
+        self._thinking = 0
+        self._published: dict | None = None
+        self.speech: dict | None = None     # what is being said now
+
+        self.sim = simulator.FakeSerial() if sim else None
+        lc = cfg["link"]
+        self.link = link.DostLink(
+            port=port,
+            baud=lc["baud"],
+            opener=self.sim.opener if self.sim else None,
+            limits=lc,
+            reconnect_s=lc["reconnect_s"],
+            ping_s=lc["ping_s"],
+            on_reading=self._on_reading,
+            on_touch=self._on_touch,
+            on_audio=self._on_audio,
+            on_boot=self._on_boot,
+            on_link=self._on_link,
+        )
+
+        log.info("loading the intent model...")
+        t = time.monotonic()
+        intent.load(APP_DIR / "intents.yaml", model_path(cfg["intent"]["model"]))
+        log.info("intent model ready in %.1f s", time.monotonic() - t)
+
+        log.info("loading the speech model...")
+        t = time.monotonic()
+        try:
+            stt.load(model_path(cfg["stt"]["model"]), cfg["stt"]["silence_rms"])
+            log.info("speech model ready in %.1f s", time.monotonic() - t)
+        except Exception as e:  # noqa: BLE001 - typed commands still work
+            log.error("speech model not loaded, voice is off: %s", e)
+            self.problems["hearing"] = ("The speech model didn't load, so I can't understand "
+                                        "voices. Typing still works.")
+
+        self.voice = voice or Voice(cfg["speak"], ROOT / "models", data / "voice_cache")
+        self.voice.on_start = self._on_speech_start
+        self.voice.on_end = self._on_speech_end
+        self.voice.on_problem = lambda why: self._problem("voice", why)
+
+        self.jokes = jokes.JokeBook(jokes.load(APP_DIR / "jokes.yaml"))
+        self.pending_joke: dict | None = None      # told, waiting for "what?" or "why?"
+        self.pending_joke_at = 0.0
+
+        api_cfg = cfg["api"]
+        self.spotify = spotify.Spotify(
+            data / "spotify.json",
+            redirect_uri=f"http://{api_cfg['host']}:{api_cfg['port']}/spotify/callback",
+            opener=self._open_player,
+            open_wait_s=cfg["spotify"]["open_wait_s"])
+        self.music_playing = False
+        self.music_track: str | None = None
+        self.music_info: dict = {}
+        self._music_checked = -1e9
+
+        saved = self.db.load_timer()
+        self.timer: timers.Timer | None = timers.Timer(**saved) if saved else None
+
+        self.last_command_at = time.monotonic()
+        self.last_touch: float | None = None
+        self._dark: bool | None = None        # the room's light now, from the readings
+        self._dark_since = time.monotonic()   # when it last changed
+        self._dark_seen: bool | None = None   # the light Dost last reacted to
+        self.last_result: dict | None = None
+        self.log_tail: list = []
+
+    # ----- start / stop -----
+
+    def start(self):
+        self.link.start()
+        self._stop.clear()
+        self._tick_thread = threading.Thread(target=self._tick_loop, name="dost-tick", daemon=True)
+        self._tick_thread.start()
+        threading.Thread(target=self._music_loop, name="dost-music", daemon=True).start()
+        self.voice.prepare([(line, STYLES.get(rule, "answer")) for rule, line in self.lines.fixed()]
+                           + [(j["q"], "joke") for j in self.jokes.jokes]
+                           + [(j["a"], "punchline") for j in self.jokes.jokes])
+
+    def stop(self):
+        self._stop.set()
+        self.hub.close()
+        self.voice.close()
+        if self._tick_thread:
+            self._tick_thread.join(timeout=2)
+        self.link.stop()
+        if self.sim:
+            self.sim.shutdown()
+        self.db.close()
+
+    # ----- showing the winner -----
+
+    @property
+    def last_decision(self) -> fusion.Decision:
+        """The look that is showing now."""
+        return self.companion.current().look
+
+    @property
+    def asleep(self) -> bool:
+        c = self.companion.current()
+        return c.look.face == "sleepy" and c.layer in (Layer.SLEEP, Layer.MANUAL)
+
+    def _show(self, force: bool = False) -> int | None:
+        """Sends the winning look to the desk if it isn't showing yet. force: always, with
+        its sound. Needs _lock. Returns the message id, or None if nothing was sent."""
+        if not self.link.connected:
+            self._shown = None
+            return None
+        c = self.companion.current()
+        if c.layer == Layer.LISTENING and self._dost_records:
+            self._shown = None              # the firmware shows it, then puts the old face back
+            return None
+        msg = c.look.to_message()
+        if c.look.face == "music":
+            msg["text"] = ""                # the music face has no room for a title
+        if self.link.proto < 2:
+            msg["face"] = OLD_FIRMWARE_FACE.get(msg["face"], msg["face"])
+        key = (msg["face"], msg["text"], tuple(msg.get("led") or ()))
+        if not force:
+            if key == self._shown:
+                return None
+            msg["buzz"] = "none"            # an old look coming back doesn't beep again
+        self._shown = key
+        return self.link.send(msg)
+
+    def _update(self):
+        """After any change of claims."""
+        with self._lock:
+            self._show()
+            self._publish()
+
+    def _publish(self):
+        """Tells the interface, if anything but a sensor value changed."""
+        with self._lock:
+            state = self.state()
+            steady = {k: v for k, v in state.items() if k not in ("reading", "sensors")}
+            steady["device"] = {k: v for k, v in state["device"].items() if k != "last_ack_ms"}
+            if steady != self._published:
+                self._published = steady
+                self.hub.publish("state", state)
+
+    def _problem(self, code: str, message: str | None):
+        """Something the user should know, or (None) that it works again."""
+        with self._lock:
+            if self.problems.get(code) == message:
+                return
+            if message:
+                self.problems[code] = message
+                self.idle.busy(problem=True)
+                log.warning("%s: %s", code, message)
+            else:
+                self.problems.pop(code, None)
+            self._publish()
+
+    # ----- link callbacks (on the link's threads) -----
+
+    def _on_link(self, connected: bool):
+        with self._lock:
+            self._shown = None
+            # the board restarts when the port opens: wait for "boot", or a moment without it
+            self._sync_at = time.monotonic() + link.SETTLE_S if connected else None
+            if not connected and self._dost_records:
+                self._dost_records = False
+                self.companion.release(Layer.LISTENING)
+            self._publish()
+
+    def _on_boot(self):
+        log.info("Dost started (firmware %s)", self.link.firmware or "before V3")
+        with self._lock:
+            self._shown = None
+            self._sync_at = time.monotonic() + 1.0      # after his "DOST" splash
+
+    def _on_reading(self, _reading: dict):
+        sensors = self.link.sensors()
+        good = {k: s["value"] if s["status"] == "valid" else None for k, s in sensors.items()}
+        if good["light"] is not None:
+            self._see_light(good["light"])
+        self.hub.publish("sensors", {**sensors, "dark": self._dark})
+        if any(v is not None for v in good.values()):
+            self.db.insert_reading(good["temp"], good["hum"], good["light"])
+
+    def _see_light(self, light: int):
+        room = self.cfg["room"]
+        if light < room["dark_light"]:
+            dark = True
+        elif light > room["bright_light"] or self._dark is None:
+            dark = False
+        else:
+            return          # in between: whatever it was
+        if dark != self._dark:
+            self._dark, self._dark_since = dark, time.monotonic()
+
+    def reading(self) -> dict | None:
+        """The last reading for the rules, with Dost's own idea of dark or bright."""
+        r = self.link.last_reading
+        return {**r, "dark": self._dark} if r and self._dark is not None else r
+
+    def _on_touch(self):
+        self.last_touch = time.time()
+        voice = self.cfg["voice"]
+        log.info("pad touched, listening on the %s mic", voice["mic"])
+        if voice["mic"] == "laptop":
+            self.listen_laptop(voice["listen_s"])
+        else:
+            self.listen(voice["listen_s"])
+
+    def _on_audio(self, pcm: bytes, rate: int):
+        t0 = time.monotonic()   # Dost sends while it records, so this is the end of speech
+        log.info("sound clip received: %d bytes at %d Hz", len(pcm), rate)
+        with self._lock:
+            self._dost_records = False
+            self._shown = None
+            self._problem("microphone", None)
+        # on its own thread: the reader must stay free to receive the ack
+        threading.Thread(target=self.handle_audio, args=(pcm, "dost_mic", t0),
+                         name="dost-voice", daemon=True).start()
+
+    # ----- speaking -----
+
+    def say(self, text: str, style: str = "answer"):
+        if text and self.cfg["speak"]["enabled"]:
+            self.voice.say(text, style)
+
+    def hush(self):
+        """Stops talking at once."""
+        self.voice.stop()
+
+    def _on_speech_start(self, text: str, duration_s: float, loudness: list[float], step_s: float):
+        self._problem("voice", None)
+        with self._lock:
+            self.speech = {"text": text, "duration_ms": round(duration_s * 1000),
+                           "started_at": time.time()}
+            if self.link.connected and self.link.proto >= 2:
+                self.link.send({"talk": self.speech["duration_ms"]})
+            self.hub.publish("speech", {**self.speech, "loudness": loudness,
+                                        "step_ms": round(step_s * 1000)})
+            self._publish()
+
+    def _on_speech_end(self, finished: bool):
+        with self._lock:
+            self.speech = None
+            if not finished and self.link.connected and self.link.proto >= 2:
+                self.link.send({"talk": 0})
+            self.companion.keep(Layer.ANSWER, self.cfg["idle"]["after_speech_s"])
+            self.hub.publish("speech", None)
+            self._publish()
+
+    # ----- hearing -----
+
+    def transcribe(self, audio) -> str | None:
+        try:
+            return stt.transcribe(audio)
+        except Exception as e:  # noqa: BLE001
+            log.warning("transcribe failed: %s", e)
+        return None
+
+    def listen(self, sec: int = 3) -> int | None:
+        """Asks Dost to record. The clip arrives in _on_audio."""
+        self.hush()             # or he would hear himself
+        with self._lock:
+            self._dost_records = True
+            self._listen_until = time.time() + sec
+            self.companion.claim(Layer.LISTENING, fusion.listening_look("dost"), sec + AUDIO_LATE_S)
+            cmd_id = self.link.send({"cmd": "listen", "sec": sec})
+            self._update()
+        return cmd_id
+
+    def listen_laptop(self, sec: int = 3) -> bool:
+        """Records from the laptop mic in the background. False if it is already
+        recording."""
+        if not self._mic_lock.acquire(blocking=False):
+            return False
+        self.hush()
+
+        def run():
+            pcm = None
+            try:
+                with self._lock:
+                    self._dost_records = False
+                    self._listen_until = time.time() + sec
+                    self.companion.claim(Layer.LISTENING, fusion.listening_look("laptop"), sec + 10)
+                    self._update()
+                pcm = stt.record_laptop_mic(sec, self.cfg["voice"]["input"])
+                self._problem("microphone", None)
+            except Exception as e:  # noqa: BLE001 - no mic, mic in use, ...
+                log.warning("laptop mic failed: %s", e)
+                self._problem("microphone", "The laptop's microphone didn't work. Is another "
+                                            "program using it, or is it switched off in Windows?")
+            finally:
+                self._mic_lock.release()
+            t0 = time.monotonic()
+            if pcm is None:
+                with self._lock:
+                    self.companion.release(Layer.LISTENING)
+                self._no_words("laptop_mic", t0, "laptop mic failed")
+            else:
+                self.handle_audio(pcm, "laptop_mic", t0)
+
+        threading.Thread(target=run, name="dost-laptop-mic", daemon=True).start()
+        return True
+
+    @contextlib.contextmanager
+    def _think(self, why: str, after_s: float = QUICK_S):
+        """Shows the thinking face if the work inside takes longer than a moment."""
+        done = threading.Event()
+
+        def show():
+            with self._lock:
+                if not done.is_set():
+                    self.companion.claim(Layer.THINKING, fusion.thinking_look(why), 60)
+                    self._update()
+
+        with self._lock:
+            self._thinking += 1
+            if after_s:
+                threading.Thread(target=lambda: done.wait(after_s) or show(),
+                                 name="dost-think", daemon=True).start()
+            else:
+                show()
+            self._publish()
+        try:
+            yield
+        except Exception:
+            self.companion.release(Layer.THINKING)
+            raise
+        finally:
+            with self._lock:
+                done.set()
+                self._thinking -= 1
+                # the thinking face stays until the answer replaces it (_react), so the
+                # old face doesn't flash up in between
+
+    # ----- commands -----
+
+    def get_weather(self) -> dict | None:
+        try:
+            w = weather.get_weather()
+            self._problem("weather", "No fresh weather, so this is the last one I saw."
+                          if w.get("cached") else None)
+            return w
+        except Exception as e:  # noqa: BLE001
+            log.warning("weather failed: %s", e)
+            self._problem("weather", "I can't reach the weather service. Is the internet on?")
+        return None
+
+    def handle_text(self, text: str, source: str = "typed", t0: float | None = None) -> dict:
+        """Words -> command -> decision -> Dost. t0 is time.monotonic() at the end
+        of speech (or now, for typed commands)."""
+        t0 = t0 if t0 is not None else time.monotonic()
+        self.hush()         # he stops talking when you do
+        joke = None
+        with self._think("working out what you said"):
+            with self._ai_lock:
+                command, confidence, answer = intent.understand(text)
+            with self._lock:
+                told = self.pending_joke if self._joke_waiting() else None
+                self.pending_joke = None
+            sure = confidence >= self.cfg["intent"]["confidence_min"]
+            if told and jokes.is_reveal(text) and (command in ("unknown", "joke") or confidence < 0.6):
+                # "what?" / "why?" / "I don't know" after a joke: the punchline
+                decision = fusion.joke_answer(told, self.cfg)
+                command, confidence, answer = "joke", 1.0, told["a"]
+            elif command == "timer":
+                decision = self._timer_command(text)
+            else:
+                wx = self.get_weather() if command == "weather" else None
+                joke = self.jokes.next() if command == "joke" and sure else None
+                music = self._music(answer or "play") if command == "music" and sure else None
+                decision = fusion.decide(command, confidence, answer, self.reading(),
+                                         self.cfg, weather=wx, joke=joke, music=music)
+        if decision.rule == "joke":
+            self.pending_joke, self.pending_joke_at = joke, time.monotonic()
+        return self._react(decision, text, source, t0, command, confidence, answer)
+
+    def _open_player(self) -> str | None:
+        return spotify.open_player() if self.cfg["spotify"]["open_player"] else None
+
+    def _music(self, action: str) -> dict:
+        music = self.spotify.handle(action)
+        if music["ok"]:
+            self.music_playing = music["action"] != "pause"
+            self.music_track = music["track"] or self.music_track
+            # look again soon: "next" doesn't say which song it is
+            self._music_checked = time.monotonic() - self.cfg["spotify"]["check_s"] + 1.5
+            self._problem("spotify", None)
+        elif music["code"] in ("network", "auth", "rate_limited", "premium"):
+            self._problem("spotify", music["message"])
+        return music
+
+    def music(self, action: str, source: str = "dashboard") -> dict:
+        """A music action from a button ("play", "pause", "next", "previous", "play:<song>"):
+        Spotify, then Dost's face, like a spoken music command."""
+        t0 = time.monotonic()
+        self.pending_joke = None
+        with self._think("asking Spotify"):
+            music = self._music(action)
+        return self._react(fusion.music_decision(music, self.cfg), action, source, t0,
+                           "music", 1.0, action)
+
+    def handle_audio(self, audio, source: str, t0: float | None = None) -> dict:
+        """Sound clip -> words -> handle_text(). t0 is the end of speech."""
+        t0 = t0 if t0 is not None else time.monotonic()
+        with self._lock:
+            self.companion.release(Layer.LISTENING)
+            thinking = self._think("working out what I heard", after_s=0)
+        with thinking:
+            words = self.transcribe(audio)
+        if words is None:
+            return self._no_words(source, t0, "speech-to-text failed")
+        if not words:
+            return self._no_words(source, t0)
+        log.info("heard: %s", words)
+        return self.handle_text(words, source=source, t0=t0)
+
+    def _no_words(self, source: str, t0: float, error: str | None = None) -> dict:
+        """A clip without words: says so, or asks to repeat if something failed."""
+        if error:
+            decision = fusion.decide("unknown", 0.0, None, self.reading(), self.cfg)
+            decision.reason = error
+        else:
+            decision = fusion.nothing_heard(self.cfg)
+        return self._react(decision, "", source, t0, "unknown", 0.0, None, error)
+
+    def _react(self, decision: fusion.Decision, text: str, source: str, t0: float,
+               command: str, confidence: float, answer, error: str | None = None) -> dict:
+        """Shows the decision, waits until the desk shows it too, logs it and says it."""
+        if decision.say:
+            decision.say = self.lines.pick(decision.rule, decision.say)
+        with self._lock:
+            self.last_command_at = time.monotonic()
+            self.idle.busy(problem=bool(error) or decision.face == "confused")
+            if self.companion.get(Layer.MANUAL):
+                self.companion.release(Layer.MANUAL)        # a command ends what was set by hand
+            self.companion.release(Layer.THINKING, Layer.JOKE)
+            if decision.rule == "joke":         # the question waits for "what?" or "why?"
+                self.companion.release(Layer.ANSWER)
+                self.companion.claim(Layer.JOKE, decision, self.cfg["jokes"]["answer_within_s"])
+            else:
+                self.companion.claim(Layer.ANSWER, decision,
+                                     self.cfg["jokes"]["laugh_s"] if decision.rule == "joke_answer"
+                                     else self.cfg["idle"]["answer_s"])
+            self._claim_music()
+            connected = self.link.connected
+            cmd_id = self._show(force=self.companion.current().look is decision)
+            self._publish()
+
+        response_ms = None
+        if not connected:
+            error = error or "Dost not connected"
+        elif cmd_id is not None:
+            acked = self.link.wait_ack(cmd_id, self.cfg["link"]["ack_timeout_s"])
+            if acked is None:
+                error = error or "no ack from Dost"
+                with self._lock:
+                    self._shown = None      # not sure what he shows: send it again
+            else:
+                response_ms = round((acked - t0) * 1000, 1)
+
+        row = {
+            "source": source, "heard": text, "command": command, "confidence": round(confidence, 3),
+            "answer": decision.say or decision.text, "rule": decision.rule, "face": decision.face,
+            "response_ms": response_ms, "error": error,
+        }
+        ts = db.now_iso()
+        row_id = self.db.insert_interaction(ts=ts, **row)
+        result = {
+            "heard": text,
+            "command": command,
+            "confidence": confidence,
+            "answer": answer,
+            "face": decision.face,
+            "text": decision.text,
+            "say": decision.say,
+            "rule": decision.rule,
+            "reason": decision.reason,
+            "led": decision.led,
+            "servo": decision.servo,
+            "buzz": decision.buzz,
+            "response_ms": response_ms,
+            "error": error,
+        }
+        self.last_result = result
+        self.hub.publish("interaction", {"id": row_id, "ts": ts, **row})
+        self.say(decision.say, STYLES.get(decision.rule, STYLES.get(decision.face, "answer")))
+        return result
+
+    def _joke_waiting(self) -> bool:
+        return self.pending_joke is not None and \
+            time.monotonic() - self.pending_joke_at <= self.cfg["jokes"]["answer_within_s"]
+
+    # ----- by hand, from the interface -----
+
+    def react(self, face: str, text: str = "", led: list[int] | None = None,
+              buzz: str = "none", seconds: float = 30):
+        """Shows a chosen face, message or light for a while."""
+        d = fusion.Decision(face=face, text=text, buzz=buzz, led=led or [0, 0, 0],
+                            rule="manual", reason="chosen in Device controls")
+        if led is None:
+            fusion.face_light(d, self.cfg)
+        with self._lock:
+            self.companion.release(Layer.ANSWER)
+            self.companion.claim(Layer.MANUAL, d, seconds)
+            self.idle.busy()
+            self._show(force=True)
+            self._publish()
+
+    def clear(self):
+        """Ends what was chosen by hand."""
+        with self._lock:
+            self.companion.release(Layer.MANUAL)
+            self._update()
+
+    def sleep(self):
+        with self._lock:
+            d = fusion.light_sleep(None, self.cfg)
+            d.rule, d.reason = "manual_asleep", "you sent Dost to sleep"
+            self.companion.release(Layer.ANSWER, Layer.JOKE, Layer.WAKE)
+            self.companion.claim(Layer.MANUAL, d)
+            self._log_own(d)
+            self._update()
+
+    def wake(self):
+        with self._lock:
+            self.companion.release(Layer.MANUAL, Layer.SLEEP)
+            self.last_command_at = time.monotonic()
+            d = fusion.light_wake(self.reading(), self.cfg)
+            d.reason = "you woke Dost up"
+            self.companion.claim(Layer.WAKE, d, self.cfg["idle"]["awake_text_s"])
+            self._log_own(d)
+            self._update()
+
+    def pet(self):
+        with self._lock:
+            self.companion.claim(Layer.ANSWER, fusion.petted(self.cfg), 3)
+            self.idle.busy()
+            self._update()
+        if self.cfg["speak"]["enabled"] and self.cfg["speak"]["chirps"]:
+            self.voice.chirp("giggle")
+
+    # ----- timers -----
+
+    def _timer_command(self, text: str) -> fusion.Decision:
+        action, seconds, kind = timers.parse(text) or ("how_long", 0, "timer")
+        if action == "set":
+            return self.set_timer(seconds, kind)
+        t = self.timer
+        if action == "how_long":
+            return fusion.timer_decision("how_long", kind, "", "", self.cfg)
+        if t is None:
+            return fusion.timer_decision("none", kind, "", "", self.cfg)
+        if action == "cancel":
+            self.set_timer(0)
+            return fusion.timer_decision("cancelled", t.kind, "", "", self.cfg)
+        return fusion.timer_decision("left", t.kind, timers.spoken(t.left()),
+                                     timers.short(t.left()), self.cfg)
+
+    def set_timer(self, seconds: int, kind: str = "timer") -> fusion.Decision | None:
+        """Starts a timer (replacing the old one); 0 seconds ends it."""
+        with self._lock:
+            self.timer = timers.Timer(kind, seconds, time.time() + seconds) if seconds else None
+            self.db.save_timer(self.timer.as_dict() if self.timer else None)
+            self._publish()
+        if not seconds:
+            return None
+        d = fusion.timer_decision("set", kind, timers.spoken(seconds), timers.short(seconds), self.cfg)
+        d.say = self.lines.pick(d.rule, d.say, time=timers.spoken(seconds))
+        return d
+
+    def start_timer(self, seconds: int, kind: str, source: str) -> dict:
+        t0 = time.monotonic()
+        return self._react(self.set_timer(seconds, kind), f"{kind} for {timers.spoken(seconds)}",
+                           source, t0, "timer", 1.0, None)
+
+    def _check_timer(self):
+        t = self.timer
+        if t is None or t.left() > 0:
+            return
+        late = time.time() - t.ends_at
+        self.set_timer(0)
+        d = fusion.timer_decision("done", t.kind, "", "", self.cfg)
+        if late > 60:       # Dost was closed when it ended
+            d.reason += f", {timers.spoken(int(late))} ago"
+        self._own_words(d, 12)
+
+    # ----- what Dost does on his own -----
+
+    def _log_own(self, d: fusion.Decision):
+        self.db.insert_interaction(source="idle", rule=d.rule, face=d.face)
+        log.info("%s: %s", d.rule, d.reason)
+
+    def _own_words(self, d: fusion.Decision, seconds: float, aloud: bool = True):
+        """Something Dost says without being asked."""
+        d.say = self.lines.pick(d.rule, d.say)
+        with self._lock:
+            self.companion.claim(Layer.ANSWER, d, seconds)
+            self.idle.busy()
+            self._show(force=True)
+            self._log_own(d)
+            self._publish()
+        if aloud:
+            self.say(d.say, STYLES.get(d.rule, "notice"))
+
+    def _claim_music(self):
+        """The music claim follows what Spotify plays. Needs _lock."""
+        c = self.companion.get(Layer.MUSIC)
+        if not self.music_playing:
+            self.companion.release(Layer.MUSIC)
+        elif c is None or c.look.text != (self.music_track or ""):
+            self.companion.claim(Layer.MUSIC, fusion.music_playing(self.music_track, self.cfg))
+
+    def _check_music(self):
+        """Asks Spotify what's playing every few seconds."""
+        sp = self.cfg["spotify"]
+        now = time.monotonic()
+        every = sp["check_s"] if self.music_playing else sp["check_idle_s"]
+        if now - self._music_checked < every:
+            return
+        self._music_checked = now
+        if not self.spotify.connected:
+            if self.music_info:
+                with self._lock:
+                    self.music_info, self.music_playing, self.music_track = {}, False, None
+            self._problem("spotify", None)
+            return
+        st = self.spotify.status(max_age=sp["check_s"] - 0.5)
+        self._problem("spotify", st["error"])
+        if st["error"]:
+            return
+        with self._lock:
+            if self._music_checked != now:
+                return          # a command changed the music while we asked
+            self.music_playing, self.music_track = st["playing"], st["track"]
+            self.music_info = {k: st.get(k) for k in ("artist", "image", "device", "uri",
+                                                      "progress_ms", "duration_ms")}
+            self.music_info["at"] = time.time()
+            self._claim_music()
+            self._update()
+
+    def _check_light(self):
+        """Dark for a few seconds: asleep. Bright again for a few seconds: "I AM AWAKE!"."""
+        rest = self.cfg["idle"]
+        now = time.monotonic()
+        dark = self._dark
+        if dark is None or now - self._dark_since < rest["light_change_s"]:
+            return          # a flicker of shade isn't a dark room
+        with self._lock:
+            sleeping = self.companion.get(Layer.SLEEP) is not None
+            if dark != self._dark_seen:
+                first, self._dark_seen = self._dark_seen is None, dark
+                if not first:
+                    self.idle.light_changed()
+                if dark and not sleeping:
+                    self._fall_asleep()
+                elif not dark and sleeping:
+                    was_asleep = self.asleep
+                    self.companion.release(Layer.SLEEP)
+                    if was_asleep:
+                        d = fusion.light_wake(self.link.last_reading, self.cfg)
+                        self.companion.claim(Layer.WAKE, d, rest["awake_text_s"])
+                        self._log_own(d)
+            elif dark and not sleeping and now - self.last_command_at >= rest["sleep_after_s"]:
+                self._fall_asleep()     # woken by hand in the dark, and nothing happened since
+
+    def _fall_asleep(self):
+        d = fusion.light_sleep(self.link.last_reading, self.cfg)
+        self.companion.claim(Layer.SLEEP, d)
+        self._log_own(d)
+
+    def _check_idle(self):
+        """Now and then, when nothing at all is going on, a small moment."""
+        with self._lock:
+            layer = self.companion.current().layer
+            if layer > Layer.IDLE or self.speech or self._thinking:
+                self.idle.busy()
+                return
+            if layer == Layer.IDLE or not self.cfg["idle"]["moments"] or \
+                    (self.timer and self.timer.kind == "focus"):
+                return
+            self.idle.liveliness = self.cfg["idle"]["liveliness"]
+            moment = self.idle.next()
+            if moment:
+                self.companion.claim(Layer.IDLE, *moment)
+
+    def _check_presence(self):
+        p = self.cfg["presence"]
+        self.presence.away_min = p["away_min"]
+        away = self.presence.came_back()
+        if away is None or not p["welcome"] or self.sim or \
+                self.companion.current().layer > Layer.SLEEP:
+            return
+        quiet = presence.in_quiet_hours(dt.datetime.now().hour, p["quiet_from"], p["quiet_to"])
+        self._own_words(fusion.welcome_back(away, self.cfg), 5, aloud=not quiet)
+
+    def _rest_look(self) -> fusion.Decision:
+        text = ""
+        if self.timer and self.timer.left():
+            left = timers.short(self.timer.left())
+            text = f"Focus {left}" if self.timer.kind == "focus" else left
+        return fusion.rest_look(self.cfg, text)
+
+    def _tick(self):
+        now = time.monotonic()
+        with self._lock:
+            if self._sync_at is not None and now >= self._sync_at:
+                self._sync_at = self._shown = None
+            if self.voice.busy:
+                self.companion.keep(Layer.ANSWER, self.cfg["idle"]["after_speech_s"])
+            for c in self.companion.tick():
+                if c.layer == Layer.JOKE:
+                    self.pending_joke = None
+                elif c.layer == Layer.LISTENING and self._dost_records:
+                    self._dost_records = False
+                    self._problem("microphone", "I listened, but the recording never arrived.")
+            self._claim_music()
+            look = self._rest_look()
+            if look != self.companion.get(Layer.REST).look:
+                self.companion.claim(Layer.REST, look)
+        self._check_light()
+        self._check_idle()
+        self._check_timer()
+        with self._lock:
+            if self._sync_at is None:
+                self._show()
+            self._publish()
+
+    def _tick_loop(self):
+        last_presence = 0.0
+        while not self._stop.wait(0.1):
+            try:
+                self._tick()
+                if time.monotonic() - last_presence >= 1:
+                    last_presence = time.monotonic()
+                    self._check_presence()
+            except Exception:  # noqa: BLE001 - never stop the loop
+                log.exception("tick failed")
+
+    def _music_loop(self):
+        """On its own thread: Spotify can take seconds to answer."""
+        while not self._stop.wait(0.25):
+            try:
+                self._check_music()
+            except Exception:  # noqa: BLE001
+                log.exception("music check failed")
+
+    # ----- settings -----
+
+    def change_settings(self, changes: dict) -> dict:
+        """Raises ValueError with a sentence for the user."""
+        with self._lock:
+            self.settings.update(changes)
+            weather.configure(self.cfg["weather"])
+            self.voice.configure()
+            if not self.cfg["speak"]["enabled"]:
+                self.hush()
+            if any(k.startswith("room.") for k in changes):
+                self._dark = None       # look at the room with fresh eyes
+            self._publish()
+        self.hub.publish("settings", self.settings.all())
+        return self.settings.all()
+
+    # ----- state -----
+
+    @property
+    def activity(self) -> str:
+        if self.companion.get(Layer.LISTENING):
+            return "listening"
+        if self._thinking:
+            return "thinking"
+        return "speaking" if self.speech else "idle"
+
+    def state(self) -> dict:
+        with self._lock:
+            c = self.companion.current()
+            d = c.look
+            activity = self.activity
+            return {
+                # since the first version; the Streamlit dashboard reads these
+                "connected": self.link.connected,
+                "reading": self.link.last_reading,
+                "face": d.face,
+                "text": d.text,
+                "led": d.led,
+                "servo": d.servo,
+                "buzz": d.buzz,
+                "rule": d.rule,
+                "reason": d.reason,
+                "asleep": self.asleep,
+                "joke_waiting": self._joke_waiting(),
+                "music_playing": self.music_playing,
+                "music_track": self.music_track,
+                # since V3
+                "activity": activity,
+                "layer": c.layer.name.lower(),
+                "listen_until": self._listen_until if activity == "listening" else None,
+                "speech": self.speech,
+                "music": {"playing": self.music_playing, "track": self.music_track,
+                          "artist": None, "image": None, "device": None, "uri": None,
+                          "progress_ms": None, "duration_ms": None, "at": None, **self.music_info,
+                          "connected": self.spotify.connected, "configured": self.spotify.configured,
+                          "account": self.spotify.data.get("account")},
+                "timer": self.timer.as_dict() if self.timer else None,
+                "device": {"connected": self.link.connected, "simulator": self.sim is not None,
+                           "port": self.link.port_name, "firmware": self.link.firmware,
+                           "proto": self.link.proto, "last_ack_ms": self.link.last_ack_ms,
+                           "last_touch": self.last_touch},
+                "sensors": {**self.link.sensors(), "dark": self._dark},
+                "problems": [{"code": k, "message": v} for k, v in sorted(self.problems.items())],
+                "voice_on": self.cfg["speak"]["enabled"],
+            }

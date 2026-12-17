@@ -11,21 +11,37 @@ stt:
 voice:
   mic: dost                    # touching the pad records from: dost, or laptop if
                                # Dost's mic is noisy or dead
+  input: null                  # laptop mic by name; null: the one Windows uses
   listen_s: 3                  # length of a recording (Dost allows 1-5)
 
 room:
   hot_c: 28                    # room above this is "hot"
   humid_pct: 70                # room above this is "humid"
-  dark_light: 1700             # LDR value below this is "dark" (0-4095, higher = brighter)
+  dark_light: 450              # LDR value below this is "dark" (0-4095, higher = brighter)
+  bright_light: 650            # and above this it is bright again. Measured in our room on
+                               # 2026-12-17: lamp off 40-220, evening lamp 800-950
 
 weather:
+  place: Islamabad
+  latitude: 33.68
+  longitude: 73.05
   inside_outside_diff_c: 5     # mention inside vs outside if they differ by more than this
 
 idle:
-  sleep_after_s: 120           # no command for this long in a dark room: fall asleep
+  rest_face: neutral           # face when nothing is going on: neutral, or happy (green light)
+  moments: true                # now and then a smug look or a curious glance
+  liveliness: normal           # how often: calm, normal or lively
+  sleep_after_s: 120           # woken by hand in a dark room: asleep again after this long
   light_change_s: 3            # dark (or bright again) for this long: fall asleep (or wake up)
   awake_text_s: 5              # how long "I AM AWAKE!" stays on the screen
-  answer_s: 5                  # an answer stays this long, then back to the resting face
+  answer_s: 5                  # an answer stays at least this long, then back to resting
+  after_speech_s: 2            # and at least this long after Dost has finished speaking
+
+presence:
+  welcome: true                # says hello when you come back after a long break
+  away_min: 30                 # a break this long counts
+  quiet_from: 23               # no talking on his own from 23:00 ...
+  quiet_to: 7                  # ... until 07:00
 
 led:
   "off":  [0, 0, 0]          # quoted: plain off means false in YAML
@@ -56,18 +72,21 @@ jokes:
 
 spotify:
   check_s: 5                   # how often to ask Spotify what's playing
-  music_face_after_s: 8        # back to the music face this long after another answer
+  check_idle_s: 12             # and while nothing is playing
   open_player: true            # no Spotify open anywhere: open it on this laptop
   open_wait_s: 20              # how long to wait for it to come online
 
 speak:                         # Dost's voice, read aloud by the laptop
-  effect: true                 # false: the plain Windows voice
-  voice: Zira                  # part of a Windows voice name (Zira or David)
-  rate: 165                    # speed before the pitch change (which also speeds it up)
-  pitch: 1.2                   # 1.0 = normal; higher = smaller, cuter voice
+  enabled: true
+  engine: auto                 # auto: the best one installed; kitten; windows
+  output: null                 # speaker by name; null: the one Windows uses
+  volume: 0.9
+  pitch: 1.2                   # 1.0 = normal; higher = smaller, younger voice
   robot: 0.22                  # 0 = none; a little metallic buzz
   robot_hz: 55
-  volume: 0.9
+  speed: 1.0                   # how fast he talks; the pitch does not change it
+  chirps: true                 # little robot sounds before some lines
+  windows_voice: Zira          # part of a Windows voice name (Zira or David)
 
 api:
   host: 127.0.0.1              # this laptop only
