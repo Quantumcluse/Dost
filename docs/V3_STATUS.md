@@ -12,11 +12,17 @@ code. The other `V3_*.md` files are the plan it started from; where they differ,
 | Dost's own voice (Kitten TTS, changed to a robot boy) | Built | Measured. **Nobody has judged the sound yet** |
 | Firmware 3.0.0: headphones, 4 new faces, talking mouth | Built, compiles | Drawn on the computer. **Never on a board** |
 | Own window | Built | Opened, used and closed with the simulated Dost |
-| `.exe` | See "The .exe" below | |
+| `.exe` (1.3 GB folder) | Built | Started, used and closed with the simulated Dost, real voice at volume 0 |
 | Streamlit dashboard | Kept, still works | All five pages rendered against the new program |
 
-The board on the desk still runs the firmware of `a4d935f`. The new program works with it:
-new faces are replaced by the nearest old one, and the mouth doesn't move there.
+The board on the desk still runs the firmware of `a4d935f`. The new program is made to
+work with it (tested with a simulated old Dost): new faces are replaced by the nearest old one, and
+the mouth doesn't move there.
+
+![Music](images/v3-music.png)
+
+More: [asleep](images/v3-asleep.png), [all faces](images/v3-faces.png),
+[the same faces on the small screen, drawn by the firmware code](images/v3-oled.png).
 
 ## How it works now
 
@@ -85,11 +91,16 @@ takes about 4 s if it isn't there yet. Samples to listen to: `D:\antigravity\Dos
 | Firmware drawing on the computer (`firmware/preview`) | Looked at: all 16 faces. Found and fixed a headband that wrapped round the screen |
 | **Physical Dost with V3** | **Not tested at all** |
 
+The board was not on USB that night (unplugged at 22:35), so V3 has not even talked to the real
+Dost with the old firmware. It only showed correctly that nobody was plugged in.
+
 No test played a sound, used a microphone or talked to a real Spotify account. The Spotify tests
 use a fake Spotify.
 
 Cost: the page uses about 8 % of one core while he rests and 4 MB of script memory. The program
 uses 2 % of one core and about 715 MB, nearly all of it the AI models.
+The `.exe` shows its window after 2 to 3 s, is ready after about 15 s, and closes in 4 s. Once the
+models are downloaded, starting needs no internet.
 
 ## Physical tests still to do
 
@@ -135,8 +146,8 @@ Apache 2.0.
 
 ## Next
 
-1. Hadi listens to the voice and looks at the interface with the real Dost (works with the old
-   firmware).
+1. Hadi listens to the voice and tries the interface with the real Dost. The old firmware should
+   work; that is not checked yet.
 2. Upload firmware 3.0.0 and do the physical tests.
 3. Agree on the contract and the licence, then open the pull request.
 4. Then: icon in the taskbar corner and start with Windows, thin out old readings, place search.
