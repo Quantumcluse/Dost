@@ -1,4 +1,5 @@
-"""The laptop speaks the answers (plan section 1), because Dost has no speaker.
+"""The Windows voice. Dost uses it when no better voice is installed (app/voice.py decides
+and gives it Dost's character). speak() still works on its own, as it did before V3.
 
 Contract: speak(text) -> None
 
@@ -102,17 +103,35 @@ def _read_mono(path: Path) -> tuple[np.ndarray, int]:
 # Windows voice
 # ---------------------------------------------------------------------------
 
-def _engine():
+def _engine(voice: str | None = None):
     import pyttsx3
 
     engine = pyttsx3.init()
-    want = (SETTINGS.get("voice") or "").lower()
+    want = (SETTINGS.get("voice") if voice is None else voice or "").lower()
     if want:
         for v in engine.getProperty("voices"):
             if want in v.name.lower():
                 engine.setProperty("voice", v.id)
                 break
     return engine
+
+
+def render(text: str, voice: str, rate: int) -> tuple[np.ndarray, int]:
+    """The plain Windows voice as sound: (16-bit mono samples, sample rate)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "say.wav"
+
+        def run():
+            engine = _engine(voice)
+            try:
+                engine.setProperty("rate", rate)
+                engine.save_to_file(text, str(path))
+                engine.runAndWait()
+            finally:
+                engine.stop()
+                del engine              # released before COM is closed
+        _with_com(run)
+        return _read_mono(path)
 
 
 def _with_com(fn):
@@ -143,20 +162,7 @@ def _say(text: str) -> None:
 def _say_with_effect(text: str) -> None:
     import winsound
 
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "say.wav"
-
-        def render():
-            engine = _engine()
-            try:
-                engine.setProperty("rate", SETTINGS["rate"])
-                engine.save_to_file(text, str(path))
-                engine.runAndWait()
-            finally:
-                engine.stop()
-                del engine
-        _with_com(render)
-        samples, rate = _read_mono(path)
+    samples, rate = render(text, SETTINGS["voice"], SETTINGS["rate"])
     out, out_rate = dost_voice(samples, rate, SETTINGS["pitch"], SETTINGS["robot"],
                                SETTINGS["robot_hz"], SETTINGS["volume"])
     winsound.PlaySound(_wav_bytes(out, out_rate), winsound.SND_MEMORY)

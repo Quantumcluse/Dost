@@ -23,3 +23,10 @@ data/error.log
 # internal project documents, kept on our own computers only
 /Desk_Buddy_Project_Proposal.pdf
 /Dost 10-Day Implementation Plan.docx
+
+# settings and voice made on this computer; the voice model is downloaded (app/get_voice.py)
+data/settings.json
+data/settings.tmp
+data/voice_cache/
+/models/
+web/node_modules/

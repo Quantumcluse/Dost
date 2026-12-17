@@ -12,7 +12,14 @@ requests==2.34.2
 pyyaml==6.0.5
 sounddevice==0.5.6
 numpy==2.4.6
+scipy==1.17.1
 pandas==3.1.2
 pyttsx3==2.99
+# Dost's own voice (app/get_voice.py downloads the model). Without these he uses the
+# Windows voice. phonemizer and eSpeak NG are GPL 3: decide on Dost's licence before
+# giving an .exe with them to anyone (docs/V3_STATUS.md).
+onnxruntime==1.32.0
+phonemizer==3.6.0
+espeakng-loader==0.2.4
 pytest==9.2.0
 pyinstaller==6.22.3
