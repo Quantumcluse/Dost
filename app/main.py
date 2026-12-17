@@ -4,16 +4,19 @@ the database.
     python app/main.py            # real Dost on USB (port found automatically)
     python app/main.py --sim      # fake Dost
     python app/main.py --port COM5
+    python app/main.py --window   # in Dost's own window (the .exe always does this)
 
-The API (api/server.py) runs inside this program, on http://127.0.0.1:8000.
-The interface is served there too. Commands are typed here or spoken: touch the pad -> Dost records -> the clip comes
-over USB -> transcribe -> understand -> decision rules -> React message -> speak.
+The API (api/server.py) and the interface (web/) are served by this program, on
+http://127.0.0.1:8000. Commands are typed there or here, or spoken: touch the pad -> Dost
+records -> the clip comes over USB -> transcribe -> understand -> decision rules -> React
+message -> speak.
 """
 
 from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 import threading
 from collections import deque
@@ -76,8 +79,12 @@ def main(argv=None):
     p.add_argument("--mute", action="store_true", help="never play a sound")
     p.add_argument("--no-prompt", action="store_true", help="no command prompt; run until stopped")
     p.add_argument("--open", action="store_true", help="open the interface in the browser")
+    p.add_argument("--window", action="store_true", help="show the interface in its own window")
     p.add_argument("-v", "--verbose", action="store_true")
+    if sys.stdout is None:          # the .exe has no console, and libraries write to it
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
     args = p.parse_args(argv)
+    in_window = args.window or (getattr(sys, "frozen", False) and not (args.no_prompt or args.open))
 
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -99,18 +106,41 @@ def main(argv=None):
     if args.mute:
         from app.voice import silent_voice
         voice = silent_voice(cfg["speak"])
-    core = Core(cfg, sim=args.sim, port=args.port, db_path=args.db, voice=voice)
-    core.log_tail = tail.lines
-    core.start()
-    from api import server
-
-    api = server.start(core, cfg["api"]["host"], cfg["api"]["port"])
     url = f"http://{cfg['api']['host']}:{cfg['api']['port']}/"
-    print(f"Dost is ready: {url}")
-    if args.open:
-        import webbrowser
-        webbrowser.open(url)
+    parts: list = []        # what has to be stopped at the end
+
+    def start():
+        core = Core(cfg, sim=args.sim, port=args.port, db_path=args.db, voice=voice)
+        core.log_tail = tail.lines
+        parts.append(core)
+        core.start()
+        from api import server
+
+        api = server.start(core, cfg["api"]["host"], cfg["api"]["port"])
+        parts.append(api)
+        for _ in range(100):
+            if api.started:
+                break
+            threading.Event().wait(0.1)
+        if api.started:
+            print(f"Dost is ready: {url}")
+        elif in_window:             # nothing to show without it
+            raise RuntimeError(f"port {cfg['api']['port']} is used by another program")
+        return core
+
+    from app import window
+    there = window.running(url)     # a second one would fight over the USB port
     try:
+        if in_window:
+            window.show(url, None if there else start, ROOT / "data")
+            return
+        if there:
+            print(f"Dost is running already: {url}")
+            return
+        core = start()
+        if args.open:
+            import webbrowser
+            webbrowser.open(url)
         if args.no_prompt:
             while True:
                 threading.Event().wait(1)       # in steps, so Ctrl+C works on Windows
@@ -119,9 +149,12 @@ def main(argv=None):
     except KeyboardInterrupt:
         pass
     finally:
-        core.hub.close()        # ends the open pages' streams, or the server waits for them
-        api.should_exit = True
-        core.stop()
+        if parts:
+            parts[0].hub.close()    # ends the open pages' streams, or the server waits for them
+        if len(parts) > 1:
+            parts[1].should_exit = True
+        if parts:
+            parts[0].stop()
 
 
 if __name__ == "__main__":

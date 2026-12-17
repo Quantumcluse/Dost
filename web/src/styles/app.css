@@ -167,7 +167,7 @@ progress::-webkit-progress-value { background: var(--lake); }
 .facts dd { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .log { list-style: none; padding: 0; font: 13px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; display: grid; gap: 3px; }
 .log time { color: var(--muted); }
-.log [data-level=WARNING], .log [data-level=ERROR] { color: var(--tomato-deep); }
+.log [data-level=warning], .log [data-level=error] { color: var(--tomato-deep); }
 .diary { display: grid; gap: 18px; }
 .diary p { font: 400 18px/1.5 var(--display); max-width: 34em; }
 .diary h3 { font: 600 15px/1.4 var(--text); color: var(--lake); letter-spacing: 0; }
