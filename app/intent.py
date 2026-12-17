@@ -69,7 +69,11 @@ class IntentMatcher:
                 sentences.append(str(ex))
         self.sentences = sentences
 
-        self.model = SentenceTransformer(_resolve_model(model), device="cpu")
+        where = _resolve_model(model)
+        try:        # already downloaded: don't ask the internet at every start
+            self.model = SentenceTransformer(where, device="cpu", local_files_only=True)
+        except (OSError, ValueError):
+            self.model = SentenceTransformer(where, device="cpu")
         self.embeddings = self.model.encode(
             sentences, normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False
         )

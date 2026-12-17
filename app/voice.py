@@ -185,7 +185,10 @@ class KittenVoice:
 
         EspeakWrapper.set_library(espeakng_loader.get_library_path())
         EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
-        self._phonemizer = EspeakBackend("en-us", preserve_punctuation=True, with_stress=True)
+        quiet = logging.getLogger("dost.phonemizer")
+        quiet.setLevel(logging.ERROR)       # it warns about every number it spells out
+        self._phonemizer = EspeakBackend("en-us", preserve_punctuation=True, with_stress=True,
+                                         logger=quiet)
         options = ort.SessionOptions()
         options.intra_op_num_threads = 4
         options.inter_op_num_threads = 1

@@ -90,8 +90,9 @@ def main(argv=None):
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     tail = LogTail()
     logging.getLogger().addHandler(tail)
-    # asks Hugging Face for a newer model at every start; that isn't news
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # downloading a model the first time logs every request
+    for name in ("httpx", "httpx2"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
     (ROOT / "data").mkdir(exist_ok=True)
     errors = logging.FileHandler(ROOT / "data" / "error.log", encoding="utf-8")
@@ -159,3 +160,7 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
+    if getattr(sys, "frozen", False):
+        # All is saved and closed. Unloading the AI libraries would take another 15 s.
+        logging.shutdown()
+        os._exit(0)

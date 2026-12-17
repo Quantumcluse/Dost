@@ -106,7 +106,10 @@ def load(model: str = DEFAULT_MODEL, silence: float = DEFAULT_SILENCE_RMS):
     with _model_lock:
         silence_rms = silence
         if _model is None or model != _model_name:
-            _model = WhisperModel(model, device="cpu", compute_type="int8")
+            try:    # already downloaded: don't ask the internet at every start
+                _model = WhisperModel(model, device="cpu", compute_type="int8", local_files_only=True)
+            except Exception:  # noqa: BLE001 - not there, or only half
+                _model = WhisperModel(model, device="cpu", compute_type="int8")
             _model_name = model
         return _model
 
