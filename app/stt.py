@@ -134,10 +134,11 @@ def transcribe(audio) -> str:
 # Laptop mic (also the backup if Dost's own mic is noisy or dead)
 # ---------------------------------------------------------------------------
 
-def record_laptop_mic(sec: int = 3) -> bytes:
+def record_laptop_mic(sec: int = 3, device: str | None = None) -> bytes:
     """Records from the laptop mic -> 16-bit mono PCM bytes at 16000 Hz."""
     import sounddevice as sd
 
-    sound = sd.rec(int(sec * RATE), samplerate=RATE, channels=1, dtype="int16")
+    sound = sd.rec(int(sec * RATE), samplerate=RATE, channels=1, dtype="int16",
+                   device=device or None)
     sd.wait()
     return sound.tobytes()

@@ -20,7 +20,9 @@ log = logging.getLogger("dost.weather")
 URL = "https://api.open-meteo.com/v1/forecast"
 LATITUDE = 33.68
 LONGITUDE = 73.05
+PLACE = "Islamabad"
 TIMEOUT_S = 3
+FRESH_MIN = 10      # the interface may reuse an answer this old
 
 # last good answer; main.py keeps it next to the database
 saved_path = Path(__file__).resolve().parent.parent / "data" / "weather.json"
@@ -37,6 +39,13 @@ DESCRIPTIONS = {
 }
 
 
+def configure(cfg: dict | None):
+    """Another place (config: weather.place, latitude, longitude)."""
+    global LATITUDE, LONGITUDE, PLACE
+    if cfg and (cfg.get("latitude"), cfg.get("longitude")) != (None, None):
+        LATITUDE, LONGITUDE, PLACE = cfg["latitude"], cfg["longitude"], cfg.get("place") or ""
+
+
 def _fetch() -> dict:
     r = requests.get(URL, timeout=TIMEOUT_S, params={
         "latitude": LATITUDE, "longitude": LONGITUDE,
@@ -50,6 +59,7 @@ def _fetch() -> dict:
         "code": code,
         "desc": DESCRIPTIONS.get(code, "Weather"),
         "time": dt.datetime.now().isoformat(timespec="seconds"),
+        "at": [LATITUDE, LONGITUDE],
     }
 
 
@@ -65,13 +75,15 @@ def _load_saved() -> dict | None:
     """The saved answer with its age, or None if there is none (or it is broken)."""
     try:
         saved = json.loads(saved_path.read_text(encoding="utf-8"))
+        if saved.get("at", [LATITUDE, LONGITUDE]) != [LATITUDE, LONGITUDE]:
+            return None         # saved for another place
         age = dt.datetime.now() - dt.datetime.fromisoformat(saved["time"])
         return {
             "temp": float(saved["temp"]), "code": int(saved["code"]),
             "desc": str(saved["desc"]), "time": saved["time"], "cached": True,
             "age_min": max(0.0, round(age.total_seconds() / 60, 1)),
         }
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
 
@@ -88,4 +100,14 @@ def get_weather() -> dict:
         log.warning("no fresh weather, using the saved answer: %s", e)
         return saved
     _save(answer)
+    answer.pop("at")
     return {**answer, "cached": False, "age_min": 0.0}
+
+
+def recent_weather() -> dict:
+    """get_weather(), but an answer from the last few minutes is used again. For the
+    interface, which asks often."""
+    saved = _load_saved()
+    if saved and saved["age_min"] < FRESH_MIN:
+        return {**saved, "cached": False}
+    return get_weather()

@@ -385,3 +385,57 @@ def test_no_opener_just_says_so(sp, fake):
 def test_already_open_is_not_opened_again(tmp_path, fake):
     sp = opened_sp(tmp_path, fake, lambda: pytest.fail("should not open Spotify"))
     assert sp.handle("play")["ok"]
+
+
+# ---------------------------------------------------------------------------
+# Too many requests, picking from a list, going back, status while busy
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("body, headers, low, high", [
+    ({"error": {"status": 429, "message": "API rate limit exceeded"}}, {"Retry-After": "7"}, 5, 7),
+    ({"error": {"status": 429, "reason": "QUOTA_EXCEEDED"}}, {"Retry-After": "1"}, 1700, 1800),
+    (None, {}, 25, 30),
+])
+def test_rate_limit_is_respected(sp, fake, body, headers, low, high):
+    login(sp)
+    reply = Resp(429, body)
+    reply.headers = headers
+    fake.request = lambda *a, **k: fake.calls.append("asked") or reply
+    n = len(fake.calls)
+    assert sp.handle("next")["code"] == "rate_limited"
+    assert sp.handle("next")["code"] == "rate_limited"
+    assert sp.status(max_age=0)["code"] == "rate_limited"
+    assert len(fake.calls) == n + 1             # asked once, then left Spotify alone
+    assert low <= sp._rest_until - time.monotonic() <= high
+
+
+def test_find_and_play_a_picked_song(sp, fake):
+    login(sp)
+    (hit,) = sp.find("blinding lights", limit=50)
+    assert (hit["track"], hit["artist"], hit["uri"]) == ("Blinding Lights", "The Weeknd", "spotify:track:1")
+    assert [c for c in fake.calls if c[1] == "/search"][-1][2]["limit"] == 10   # Spotify's maximum
+    assert sp.handle(f"play:{hit['uri']}")["ok"] and fake.playing == "spotify:track:1"
+
+
+@pytest.mark.parametrize("text", ["previous song", "play the previous track", "go back a song", "previous"])
+def test_previous_by_voice(text):
+    assert spotify.parse_command(text) == "previous"
+
+
+def test_status_does_not_wait_for_a_player_that_is_opening(sp, fake):
+    login(sp)
+    import threading
+    held = threading.Event()
+    done = threading.Event()
+
+    def hold():
+        with sp._lock:
+            held.set()
+            done.wait(5)
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait()
+    start = time.monotonic()
+    assert sp.status(max_age=0)["connected"] is True and time.monotonic() - start < 1
+    done.set()
+    t.join()

@@ -46,6 +46,7 @@ _PLAY = re.compile(_LEAD + r"(?:play|put\s+on|start\s+playing)\b\s*(.*)$")
 _PAUSE = re.compile(_LEAD + r"(?:pause|stop)\b(?:\s+(?:the\s+)?(?:music|song|track|playing|spotify|it|this))?\s*(?:please)?$")
 _RESUME = re.compile(_LEAD + r"(?:resume|continue|unpause)\b.*$")
 _NEXT = re.compile(_LEAD + r"(?:(?:skip|next)\b(?:\s+(?:this|the))?(?:\s+(?:song|track|one))?|play\s+the\s+next\s+(?:song|track|one))\s*(?:please)?$")
+_PREVIOUS = re.compile(_LEAD + r"(?:(?:play\s+)?(?:the\s+)?previous(?:\s+(?:song|track|one))?|go\s+back(?:\s+(?:a|one)\s+(?:song|track))?)\s*(?:please)?$")
 # "play music" / "play a song": nothing to search for, just start playing
 _GENERIC = re.compile(r"^(?:some\s+|a\s+|any\s+|the\s+|my\s+)?(?:music|songs?|tracks?|something|anything|spotify)"
                       r"(?:\s+(?:on\s+spotify|please|for\s+me))*$")
@@ -61,13 +62,15 @@ def _clean(text: str) -> str:
 def parse_command(text: str) -> str | None:
     """Words -> an action, or None if it isn't a music command.
 
-    Actions: "pause", "resume", "next", "play" (start playing) or "play:<what to search>".
+    Actions: "pause", "resume", "next", "previous", "play" (start playing) or "play:<what to search>".
     """
     t = _clean(text)
     if not t:
         return None
     if _NEXT.match(t):
         return "next"
+    if _PREVIOUS.match(t):
+        return "previous"
     if _PAUSE.match(t):
         return "pause"
     if _RESUME.match(t):
@@ -121,7 +124,8 @@ def open_player() -> str:
 # ---------------------------------------------------------------------------
 
 class SpotifyError(Exception):
-    """code: not_setup, not_connected, no_device, premium, not_found, auth, network, api"""
+    """code: not_setup, not_connected, no_device, premium, not_found, auth, network,
+    rate_limited, api"""
 
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -146,6 +150,7 @@ class Spotify:
         self._pending: dict[str, str] = {}   # login state -> code verifier
         self._status: dict | None = None
         self._status_at = 0.0
+        self._rest_until = 0.0       # Spotify asked us to wait until then
         self.data = self._load()
 
     # ----- saved settings -----
@@ -279,6 +284,10 @@ class Spotify:
     # ----- Web API -----
 
     def _call(self, method: str, path: str, **kw) -> requests.Response:
+        wait = self._rest_until - time.monotonic()
+        if wait > 0:
+            raise SpotifyError("rate_limited", "Spotify wants me to slow down. Try again in "
+                                               f"{max(1, round(wait / 60))} min.")
         for attempt in (1, 2):
             headers = {"Authorization": f"Bearer {self._access_token(force_refresh=attempt == 2)}"}
             try:
@@ -290,6 +299,8 @@ class Spotify:
             break
         if r.status_code in (200, 201, 202, 204):
             return r
+        if r.status_code == 429:
+            self._rest(r)
         reason, message = "", ""
         try:
             err = r.json().get("error", {})
@@ -304,6 +315,23 @@ class Spotify:
             raise SpotifyError("auth", "Spotify refused this. Is your account allowed in the app's "
                                        "User Management?")
         raise SpotifyError("api", f"Spotify error {r.status_code}: {message or 'unknown'}")
+
+    def _rest(self, r: requests.Response):
+        """Too many requests. Spotify says how long to wait, except when the app's quota is
+        used up: then asking again soon only makes it worse."""
+        try:
+            quota = "QUOTA" in json.dumps(r.json()).upper()
+        except ValueError:
+            quota = False
+        try:
+            wait = float((getattr(r, "headers", None) or {}).get("Retry-After", 30))
+        except (TypeError, ValueError):
+            wait = 30.0
+        wait = max(wait, 1800.0) if quota else max(wait, 1.0)
+        self._rest_until = time.monotonic() + wait
+        log.warning("Spotify: too many requests, waiting %.0f s", wait)
+        raise SpotifyError("rate_limited", "This Spotify app has used up its quota for now."
+                           if quota else "Spotify wants me to slow down for a moment.")
 
     def _devices(self) -> list[dict]:
         return self._call("GET", "/me/player/devices").json().get("devices", [])
@@ -350,10 +378,25 @@ class Spotify:
                     raise
                 time.sleep(2 * self.poll_s)
 
+    def _tracks(self, q: str, limit: int) -> list[dict]:
+        r = self._call("GET", "/search", params={"q": q, "type": "track", "limit": limit})
+        return [t for t in r.json().get("tracks", {}).get("items", []) if t]
+
     def _first_track(self, q: str) -> dict | None:
-        r = self._call("GET", "/search", params={"q": q, "type": "track", "limit": 1})
-        items = r.json().get("tracks", {}).get("items", [])
+        items = self._tracks(q, 1)
         return items[0] if items else None
+
+    def find(self, query: str, limit: int = 8) -> list[dict]:
+        """Songs to choose from, for the interface. Spotify gives 10 at most."""
+        out = []
+        for t in self._tracks(query, min(limit, 10)):
+            images = (t.get("album") or {}).get("images") or []
+            out.append({"uri": t["uri"], "track": t["name"],
+                        "artist": ", ".join(a["name"] for a in t.get("artists", [])),
+                        "album": (t.get("album") or {}).get("name"),
+                        "image": images[-1]["url"] if images else None,
+                        "duration_ms": t.get("duration_ms")})
+        return out
 
     def search(self, query: str) -> dict:
         """"blinding lights by the weeknd" searches title and artist first."""
@@ -375,7 +418,9 @@ class Spotify:
                "artist": None, "code": None, "message": None}
         try:
             with self._lock:
-                if action.startswith("play:"):
+                if action.startswith("play:spotify:track:"):     # picked from a list
+                    self._play({"uris": [action[5:]]})
+                elif action.startswith("play:"):
                     track = self.search(action[5:])
                     self._play({"uris": [track["uri"]]})
                     out["track"] = track["name"]
@@ -385,8 +430,8 @@ class Spotify:
                     out["action"] = "resume"
                 elif action == "pause":
                     self._call("PUT", "/me/player/pause")
-                elif action == "next":
-                    self._call("POST", "/me/player/next")
+                elif action in ("next", "previous"):
+                    self._call("POST", f"/me/player/{action}")
                 else:
                     raise SpotifyError("api", f"unknown music action {action!r}")
                 self._forget_status()
@@ -401,12 +446,25 @@ class Spotify:
 
     def status(self, max_age: float = STATUS_CACHE_S) -> dict:
         """Connection and what's playing, for the dashboard widget. Cached a few seconds."""
-        with self._lock:
+        # while a command waits for a player to open, the last answer is good enough
+        if not self._lock.acquire(timeout=0.5):
+            return self._status or self._blank_status()
+        try:
             if self._status is not None and time.monotonic() - self._status_at < max_age:
                 return self._status
-            st = {"configured": self.configured, "connected": self.connected,
-                  "account": self.data.get("account"), "playing": False, "track": None,
-                  "artist": None, "image": None, "device": None, "error": None}
+            return self._fresh_status()
+        finally:
+            self._lock.release()
+
+    def _blank_status(self) -> dict:
+        return {"configured": self.configured, "connected": self.connected,
+                "account": self.data.get("account"), "playing": False, "track": None,
+                "artist": None, "image": None, "device": None, "uri": None,
+                "progress_ms": None, "duration_ms": None, "error": None, "code": None}
+
+    def _fresh_status(self) -> dict:
+        with self._lock:
+            st = self._blank_status()
             if self.connected:
                 try:
                     r = self._call("GET", "/me/player")
@@ -420,9 +478,12 @@ class Spotify:
                             artist=", ".join(a["name"] for a in item.get("artists", [])) or None,
                             image=images[min(1, len(images) - 1)]["url"] if images else None,
                             device=(p.get("device") or {}).get("name"),
+                            uri=item.get("uri"),
+                            progress_ms=p.get("progress_ms"),
+                            duration_ms=item.get("duration_ms"),
                         )
                 except SpotifyError as e:
-                    st["error"] = e.message
+                    st["error"], st["code"] = e.message, e.code
                     st["connected"] = self.connected
             self._status, self._status_at = st, time.monotonic()
             return st
