@@ -1,0 +1,50 @@
+import { render } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { calm } from "../../e2e/fake";
+import { Dost } from "./Dost";
+import { FACES, lookFor, mouthAt, mouthPath, eyePath } from "./poses";
+import { Rig, type RigInput } from "./rig";
+
+const names = Object.keys(FACES) as (keyof typeof FACES)[];
+
+describe("poses", () => {
+  it("has one for every face the program knows", () => expect(names).toHaveLength(16));
+  it("shows the face on the desk, and crosses when the program is gone", () => {
+    expect(lookFor({ ...calm, face: "smug" }, "on")).toBe(FACES.smug);
+    expect(lookFor(calm, "lost")).toBe(FACES.offline);
+    expect(lookFor(null, "starting")).toBe(FACES.neutral);
+  });
+  it("reads the mouth between two steps and after the end", () => {
+    expect(mouthAt([0, 1, 0.5], 50, 25)).toBeCloseTo(0.5);
+    expect(mouthAt([0, 1], 50, 1000)).toBe(0);
+    expect(mouthAt([0, 1], 50, -10)).toBe(0);
+  });
+  it("draws only real numbers", () => {
+    for (const n of names) expect(mouthPath(FACES[n].pose)).not.toContain("NaN");
+    expect(eyePath(34, 4, 0.5, 15, 0)).not.toContain("NaN");
+  });
+});
+
+describe("rig", () => {
+  it("moves between all faces without a broken value, and settles", () => {
+    const { container } = render(<svg><Dost onPet={() => {}} /></svg>);
+    const root = container.querySelector(".dost")!;
+    const input: RigInput = { look: FACES.neutral, speech: null, asleep: false, music: false, listening: false };
+    const rig = new Rig(root, () => input);
+    for (const from of names) for (const to of names) {
+      input.look = FACES[from];
+      input.music = from === "music";
+      for (let i = 0; i < 6; i++) rig.step(1 / 60);
+      input.look = FACES[to];
+      for (let i = 0; i < 10; i++) rig.step(i ? 1 / 60 : 5);     // also after the laptop slept
+      for (const e of root.querySelectorAll("[data-part]"))
+        for (const a of e.attributes) {
+          expect(a.value).not.toMatch(/NaN|Infinity|undefined/);
+          if (a.name === "r") expect(Number(a.value)).toBeGreaterThanOrEqual(0);
+        }
+    }
+    input.look = FACES.music;
+    for (let i = 0; i < 240; i++) rig.step(1 / 60);
+    expect(root.querySelector("[data-part=headphones]")!.getAttribute("opacity")).toBe("1");
+  });
+});

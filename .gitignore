@@ -29,4 +29,4 @@ data/settings.json
 data/settings.tmp
 data/voice_cache/
 /models/
-web/node_modules/
+

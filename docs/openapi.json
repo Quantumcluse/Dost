@@ -1,0 +1,2696 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Dost API",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/health": {
+   "get": {
+    "summary": "Health",
+    "description": "Is everything running and connected.",
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/infer/text": {
+   "post": {
+    "summary": "Infer Text",
+    "description": "Typed command -> command type, confidence, answer, face.",
+    "operationId": "infer_text_infer_text_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TextIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Result"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/infer/audio": {
+   "post": {
+    "summary": "Infer Audio",
+    "description": "WAV file -> the same, plus the words heard.",
+    "operationId": "infer_audio_infer_audio_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_infer_audio_infer_audio_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Result"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/decision": {
+   "post": {
+    "summary": "Decision",
+    "description": "Command type and readings -> the decision only. Nothing is sent to Dost.",
+    "operationId": "decision_decision_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DecisionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/history": {
+   "get": {
+    "summary": "History",
+    "description": "Latest commands, newest first.",
+    "operationId": "history_history_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Interaction"
+         },
+         "title": "Response History History Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/state": {
+   "get": {
+    "summary": "State",
+    "description": "Live readings, current face, LED, servo, connection.",
+    "operationId": "state_state_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/State"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/listen": {
+   "post": {
+    "summary": "Listen",
+    "description": "Start recording. The result appears in /state and /history.",
+    "operationId": "listen_listen_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/ListenIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/spotify/status": {
+   "get": {
+    "summary": "Spotify Status",
+    "description": "Is Spotify connected, and what's playing.",
+    "operationId": "spotify_status_spotify_status_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/spotify/settings": {
+   "get": {
+    "summary": "Spotify Settings",
+    "description": "The saved Client ID and the redirect URI to add to your Spotify app.",
+    "operationId": "spotify_settings_spotify_settings_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Save Spotify Settings",
+    "description": "Saves your Spotify app's Client ID.",
+    "operationId": "save_spotify_settings_spotify_settings_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SpotifySettingsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/spotify/disconnect": {
+   "post": {
+    "summary": "Spotify Disconnect",
+    "description": "Forgets the Spotify login (the Client ID is kept).",
+    "operationId": "spotify_disconnect_spotify_disconnect_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/spotify/play": {
+   "post": {
+    "summary": "Spotify Play",
+    "description": "Play a song (or resume), pause, or skip. Dost reacts as for a spoken command.",
+    "operationId": "spotify_play_spotify_play_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MusicIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Result"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/events": {
+   "get": {
+    "summary": "Live Events",
+    "description": "Server-Sent Events: \"state\" (the whole state, first thing and after every\nchange), \"sensors\" (every second), \"speech\", \"interaction\" and \"settings\".",
+    "operationId": "live_events_events_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     }
+    }
+   }
+  },
+  "/interactions": {
+   "get": {
+    "summary": "Interactions",
+    "description": "What was said, newest first. before: an id, for older ones.",
+    "operationId": "interactions_interactions_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 40,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "name": "search",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Search"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Interaction"
+         },
+         "title": "Response Interactions Interactions Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/readings": {
+   "get": {
+    "summary": "Readings",
+    "description": "Averages for a chart. None where there was no valid value.",
+    "operationId": "readings_readings_get",
+    "parameters": [
+     {
+      "name": "hours",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 744,
+       "exclusiveMinimum": 0,
+       "default": 24,
+       "title": "Hours"
+      }
+     },
+     {
+      "name": "points",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 10,
+       "default": 240,
+       "title": "Points"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Series"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/analytics": {
+   "get": {
+    "summary": "Analytics",
+    "operationId": "analytics_analytics_get",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 366,
+       "minimum": 1,
+       "default": 7,
+       "title": "Days"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Analytics"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/journal": {
+   "get": {
+    "summary": "Read Journal",
+    "description": "The last days in Dost's own words.",
+    "operationId": "read_journal_journal_get",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 31,
+       "minimum": 1,
+       "default": 7,
+       "title": "Days"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/JournalDay"
+         },
+         "title": "Response Read Journal Journal Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/export/{table}.csv": {
+   "get": {
+    "summary": "Export",
+    "operationId": "export_export__table__csv_get",
+    "parameters": [
+     {
+      "name": "table",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "interactions",
+        "sensor_readings"
+       ],
+       "type": "string",
+       "title": "Table"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/device/react": {
+   "post": {
+    "summary": "React",
+    "description": "Shows a face, a message or a light for a while.",
+    "operationId": "react_device_react_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReactIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/device/{action}": {
+   "post": {
+    "summary": "Device",
+    "operationId": "device_device__action__post",
+    "parameters": [
+     {
+      "name": "action",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "clear",
+        "sleep",
+        "wake",
+        "pet"
+       ],
+       "type": "string",
+       "title": "Action"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/timer": {
+   "post": {
+    "summary": "Start Timer",
+    "operationId": "start_timer_timer_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TimerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Result"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "summary": "Stop Timer",
+    "operationId": "stop_timer_timer_delete",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/settings": {
+   "get": {
+    "summary": "Read Settings",
+    "operationId": "read_settings_settings_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Read Settings Settings Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "summary": "Change Settings",
+    "operationId": "change_settings_settings_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Changes"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Change Settings Settings Patch"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/voice": {
+   "get": {
+    "summary": "Voice Info",
+    "operationId": "voice_info_voice_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiceInfo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/voice/say": {
+   "post": {
+    "summary": "Say",
+    "description": "Reads a sentence aloud, to try the voice.",
+    "operationId": "say_voice_say_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SayIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/voice/stop": {
+   "post": {
+    "summary": "Stop",
+    "operationId": "stop_voice_stop_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/weather": {
+   "get": {
+    "summary": "Read Weather",
+    "operationId": "read_weather_weather_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Weather"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/spotify/search": {
+   "get": {
+    "summary": "Search",
+    "operationId": "search_spotify_search_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200,
+       "title": "Q"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Track"
+         },
+         "title": "Response Search Spotify Search Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/logs": {
+   "get": {
+    "summary": "Logs",
+    "operationId": "logs_logs_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LogLine"
+         },
+         "type": "array",
+         "title": "Response Logs Logs Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Analytics": {
+    "properties": {
+     "days": {
+      "type": "integer",
+      "title": "Days"
+     },
+     "commands": {
+      "type": "integer",
+      "title": "Commands"
+     },
+     "spoken": {
+      "type": "integer",
+      "title": "Spoken"
+     },
+     "not_understood": {
+      "type": "integer",
+      "title": "Not Understood"
+     },
+     "errors": {
+      "type": "integer",
+      "title": "Errors"
+     },
+     "typed_ms": {
+      "$ref": "#/components/schemas/ResponseTime"
+     },
+     "voice_ms": {
+      "$ref": "#/components/schemas/ResponseTime"
+     },
+     "commands_by_type": {
+      "items": {
+       "$ref": "#/components/schemas/Count"
+      },
+      "type": "array",
+      "title": "Commands By Type"
+     },
+     "faces": {
+      "items": {
+       "$ref": "#/components/schemas/Count"
+      },
+      "type": "array",
+      "title": "Faces"
+     },
+     "by_hour": {
+      "items": {
+       "$ref": "#/components/schemas/Count"
+      },
+      "type": "array",
+      "title": "By Hour"
+     },
+     "by_day": {
+      "items": {
+       "$ref": "#/components/schemas/Count"
+      },
+      "type": "array",
+      "title": "By Day"
+     }
+    },
+    "type": "object",
+    "required": [
+     "days",
+     "commands",
+     "spoken",
+     "not_understood",
+     "errors",
+     "typed_ms",
+     "voice_ms",
+     "commands_by_type",
+     "faces",
+     "by_hour",
+     "by_day"
+    ],
+    "title": "Analytics"
+   },
+   "Body_infer_audio_infer_audio_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_infer_audio_infer_audio_post"
+   },
+   "Count": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       }
+      ],
+      "title": "Name"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "count"
+    ],
+    "title": "Count"
+   },
+   "DecisionIn": {
+    "properties": {
+     "command": {
+      "type": "string",
+      "enum": [
+       "weather",
+       "math",
+       "emotion",
+       "room_status",
+       "greeting",
+       "music",
+       "joke",
+       "timer",
+       "unknown"
+      ],
+      "title": "Command",
+      "examples": [
+       "emotion"
+      ]
+     },
+     "reading": {
+      "$ref": "#/components/schemas/Reading"
+     },
+     "confidence": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "default": 1.0
+     },
+     "answer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer",
+      "examples": [
+       "happy"
+      ]
+     },
+     "weather": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WeatherIn"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       null
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "command",
+     "reading"
+    ],
+    "title": "DecisionIn"
+   },
+   "Device": {
+    "properties": {
+     "connected": {
+      "type": "boolean",
+      "title": "Connected"
+     },
+     "simulator": {
+      "type": "boolean",
+      "title": "Simulator"
+     },
+     "port": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Port"
+     },
+     "firmware": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Firmware"
+     },
+     "proto": {
+      "type": "integer",
+      "title": "Proto"
+     },
+     "last_ack_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Ack Ms"
+     },
+     "last_touch": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Touch"
+     }
+    },
+    "type": "object",
+    "required": [
+     "connected",
+     "simulator",
+     "port",
+     "firmware",
+     "proto",
+     "last_ack_ms",
+     "last_touch"
+    ],
+    "title": "Device"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "Interaction": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "ts": {
+      "type": "string",
+      "title": "Ts"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "heard": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heard"
+     },
+     "command": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Command"
+     },
+     "confidence": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "answer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer"
+     },
+     "rule": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rule"
+     },
+     "face": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Face"
+     },
+     "response_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Response Ms"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "ts",
+     "source",
+     "heard",
+     "command",
+     "confidence",
+     "answer",
+     "rule",
+     "face",
+     "response_ms",
+     "error"
+    ],
+    "title": "Interaction"
+   },
+   "JournalDay": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "title": "Date"
+     },
+     "lines": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Lines"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "lines"
+    ],
+    "title": "JournalDay"
+   },
+   "ListenIn": {
+    "properties": {
+     "mic": {
+      "type": "string",
+      "enum": [
+       "dost",
+       "laptop"
+      ],
+      "title": "Mic",
+      "default": "dost"
+     },
+     "sec": {
+      "type": "integer",
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Sec",
+      "default": 3
+     }
+    },
+    "type": "object",
+    "title": "ListenIn"
+   },
+   "LogLine": {
+    "properties": {
+     "at": {
+      "type": "number",
+      "title": "At"
+     },
+     "level": {
+      "type": "string",
+      "title": "Level"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "at",
+     "level",
+     "name",
+     "message"
+    ],
+    "title": "LogLine"
+   },
+   "Music": {
+    "properties": {
+     "playing": {
+      "type": "boolean",
+      "title": "Playing"
+     },
+     "track": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Track"
+     },
+     "artist": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Artist"
+     },
+     "image": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image"
+     },
+     "device": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device"
+     },
+     "uri": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Uri"
+     },
+     "progress_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Progress Ms"
+     },
+     "duration_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Ms"
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "At"
+     },
+     "connected": {
+      "type": "boolean",
+      "title": "Connected"
+     },
+     "configured": {
+      "type": "boolean",
+      "title": "Configured"
+     },
+     "account": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account"
+     }
+    },
+    "type": "object",
+    "required": [
+     "playing",
+     "track",
+     "artist",
+     "image",
+     "device",
+     "uri",
+     "progress_ms",
+     "duration_ms",
+     "at",
+     "connected",
+     "configured",
+     "account"
+    ],
+    "title": "Music"
+   },
+   "MusicIn": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "play",
+       "pause",
+       "resume",
+       "next",
+       "previous"
+      ],
+      "title": "Action",
+      "default": "play"
+     },
+     "uri": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^spotify:track:[A-Za-z0-9]{1,40}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Uri"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "api",
+       "dashboard"
+      ],
+      "title": "Source",
+      "default": "api"
+     },
+     "song": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Song",
+      "examples": [
+       "blinding lights"
+      ]
+     }
+    },
+    "type": "object",
+    "title": "MusicIn"
+   },
+   "Ok": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok",
+      "default": true
+     }
+    },
+    "type": "object",
+    "title": "Ok"
+   },
+   "Problem": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "Problem"
+   },
+   "ReactIn": {
+    "properties": {
+     "face": {
+      "type": "string",
+      "enum": [
+       "neutral",
+       "happy",
+       "sad",
+       "sleepy",
+       "confused",
+       "hot",
+       "listening",
+       "offline",
+       "angry",
+       "music",
+       "joke",
+       "laugh",
+       "smug",
+       "curious",
+       "thinking",
+       "love"
+      ],
+      "title": "Face",
+      "default": "neutral"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Text",
+      "default": ""
+     },
+     "led": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array",
+        "maxItems": 3,
+        "minItems": 3
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Led"
+     },
+     "buzz": {
+      "type": "string",
+      "enum": [
+       "none",
+       "short",
+       "double",
+       "alert"
+      ],
+      "title": "Buzz",
+      "default": "none"
+     },
+     "seconds": {
+      "type": "number",
+      "maximum": 600.0,
+      "minimum": 1.0,
+      "title": "Seconds",
+      "default": 30
+     }
+    },
+    "type": "object",
+    "title": "ReactIn"
+   },
+   "Reading": {
+    "properties": {
+     "temp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Temp",
+      "examples": [
+       24.6
+      ]
+     },
+     "hum": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hum",
+      "examples": [
+       41.2
+      ]
+     },
+     "light": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Light",
+      "examples": [
+       2310
+      ]
+     }
+    },
+    "type": "object",
+    "title": "Reading"
+   },
+   "ResponseTime": {
+    "properties": {
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "median": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Median"
+     },
+     "slowest": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Slowest"
+     }
+    },
+    "type": "object",
+    "required": [
+     "count",
+     "median",
+     "slowest"
+    ],
+    "title": "ResponseTime"
+   },
+   "Result": {
+    "properties": {
+     "heard": {
+      "type": "string",
+      "title": "Heard"
+     },
+     "command": {
+      "type": "string",
+      "title": "Command"
+     },
+     "confidence": {
+      "type": "number",
+      "title": "Confidence"
+     },
+     "answer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer"
+     },
+     "face": {
+      "type": "string",
+      "enum": [
+       "neutral",
+       "happy",
+       "sad",
+       "sleepy",
+       "confused",
+       "hot",
+       "listening",
+       "offline",
+       "angry",
+       "music",
+       "joke",
+       "laugh",
+       "smug",
+       "curious",
+       "thinking",
+       "love"
+      ],
+      "title": "Face"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "say": {
+      "type": "string",
+      "title": "Say"
+     },
+     "rule": {
+      "type": "string",
+      "title": "Rule"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "led": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Led"
+     },
+     "servo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Servo"
+     },
+     "buzz": {
+      "type": "string",
+      "title": "Buzz"
+     },
+     "response_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Response Ms"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     }
+    },
+    "type": "object",
+    "required": [
+     "heard",
+     "command",
+     "confidence",
+     "answer",
+     "face",
+     "text",
+     "say",
+     "rule",
+     "reason",
+     "led",
+     "servo",
+     "buzz",
+     "response_ms",
+     "error"
+    ],
+    "title": "Result"
+   },
+   "SayIn": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "SayIn"
+   },
+   "Sensor": {
+    "properties": {
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "valid",
+       "invalid",
+       "missing",
+       "stale",
+       "disconnected"
+      ],
+      "title": "Status"
+     },
+     "age_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age S"
+     }
+    },
+    "type": "object",
+    "required": [
+     "value",
+     "status",
+     "age_s"
+    ],
+    "title": "Sensor"
+   },
+   "Sensors": {
+    "properties": {
+     "temp": {
+      "$ref": "#/components/schemas/Sensor"
+     },
+     "hum": {
+      "$ref": "#/components/schemas/Sensor"
+     },
+     "light": {
+      "$ref": "#/components/schemas/Sensor"
+     },
+     "dark": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dark"
+     }
+    },
+    "type": "object",
+    "required": [
+     "temp",
+     "hum",
+     "light",
+     "dark"
+    ],
+    "title": "Sensors"
+   },
+   "Series": {
+    "properties": {
+     "start": {
+      "type": "number",
+      "title": "Start"
+     },
+     "step_s": {
+      "type": "number",
+      "title": "Step S"
+     },
+     "temp": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Temp"
+     },
+     "hum": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Hum"
+     },
+     "light": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Light"
+     }
+    },
+    "type": "object",
+    "required": [
+     "start",
+     "step_s",
+     "temp",
+     "hum",
+     "light"
+    ],
+    "title": "Series"
+   },
+   "Speech": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "duration_ms": {
+      "type": "integer",
+      "title": "Duration Ms"
+     },
+     "started_at": {
+      "type": "number",
+      "title": "Started At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "duration_ms",
+     "started_at"
+    ],
+    "title": "Speech"
+   },
+   "SpotifySettingsIn": {
+    "properties": {
+     "client_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Client Id",
+      "examples": [
+       "0123456789abcdef0123456789abcdef"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_id"
+    ],
+    "title": "SpotifySettingsIn"
+   },
+   "State": {
+    "properties": {
+     "connected": {
+      "type": "boolean",
+      "title": "Connected"
+     },
+     "reading": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reading"
+     },
+     "face": {
+      "type": "string",
+      "enum": [
+       "neutral",
+       "happy",
+       "sad",
+       "sleepy",
+       "confused",
+       "hot",
+       "listening",
+       "offline",
+       "angry",
+       "music",
+       "joke",
+       "laugh",
+       "smug",
+       "curious",
+       "thinking",
+       "love"
+      ],
+      "title": "Face"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "led": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Led"
+     },
+     "servo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Servo"
+     },
+     "buzz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Buzz"
+     },
+     "rule": {
+      "type": "string",
+      "title": "Rule"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "asleep": {
+      "type": "boolean",
+      "title": "Asleep"
+     },
+     "joke_waiting": {
+      "type": "boolean",
+      "title": "Joke Waiting"
+     },
+     "music_playing": {
+      "type": "boolean",
+      "title": "Music Playing"
+     },
+     "music_track": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Music Track"
+     },
+     "activity": {
+      "type": "string",
+      "enum": [
+       "idle",
+       "listening",
+       "thinking",
+       "speaking"
+      ],
+      "title": "Activity"
+     },
+     "layer": {
+      "type": "string",
+      "title": "Layer"
+     },
+     "listen_until": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Listen Until"
+     },
+     "speech": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Speech"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "music": {
+      "$ref": "#/components/schemas/Music"
+     },
+     "timer": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TimerState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "device": {
+      "$ref": "#/components/schemas/Device"
+     },
+     "sensors": {
+      "$ref": "#/components/schemas/Sensors"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/Problem"
+      },
+      "type": "array",
+      "title": "Problems"
+     },
+     "voice_on": {
+      "type": "boolean",
+      "title": "Voice On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "connected",
+     "reading",
+     "face",
+     "text",
+     "led",
+     "servo",
+     "buzz",
+     "rule",
+     "reason",
+     "asleep",
+     "joke_waiting",
+     "music_playing",
+     "music_track",
+     "activity",
+     "layer",
+     "listen_until",
+     "speech",
+     "music",
+     "timer",
+     "device",
+     "sensors",
+     "problems",
+     "voice_on"
+    ],
+    "title": "State"
+   },
+   "TextIn": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 500,
+      "title": "Text",
+      "examples": [
+       "what is 12 times 7"
+      ]
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "api",
+       "dashboard"
+      ],
+      "title": "Source",
+      "default": "api"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "TextIn"
+   },
+   "TimerIn": {
+    "properties": {
+     "minutes": {
+      "type": "number",
+      "maximum": 720.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Minutes"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "timer",
+       "focus"
+      ],
+      "title": "Kind",
+      "default": "timer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "minutes"
+    ],
+    "title": "TimerIn"
+   },
+   "TimerState": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "timer",
+       "focus"
+      ],
+      "title": "Kind"
+     },
+     "total_s": {
+      "type": "integer",
+      "title": "Total S"
+     },
+     "ends_at": {
+      "type": "number",
+      "title": "Ends At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "total_s",
+     "ends_at"
+    ],
+    "title": "TimerState"
+   },
+   "Track": {
+    "properties": {
+     "uri": {
+      "type": "string",
+      "title": "Uri"
+     },
+     "track": {
+      "type": "string",
+      "title": "Track"
+     },
+     "artist": {
+      "type": "string",
+      "title": "Artist"
+     },
+     "album": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Album"
+     },
+     "image": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image"
+     },
+     "duration_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "uri",
+     "track",
+     "artist",
+     "album",
+     "image",
+     "duration_ms"
+    ],
+    "title": "Track"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "VoiceEngine": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "label"
+    ],
+    "title": "VoiceEngine"
+   },
+   "VoiceInfo": {
+    "properties": {
+     "engine": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Engine"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "available": {
+      "items": {
+       "$ref": "#/components/schemas/VoiceEngine"
+      },
+      "type": "array",
+      "title": "Available"
+     },
+     "outputs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Outputs"
+     },
+     "inputs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Inputs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "engine",
+     "label",
+     "available",
+     "outputs",
+     "inputs"
+    ],
+    "title": "VoiceInfo"
+   },
+   "Weather": {
+    "properties": {
+     "place": {
+      "type": "string",
+      "title": "Place"
+     },
+     "temp": {
+      "type": "number",
+      "title": "Temp"
+     },
+     "code": {
+      "type": "integer",
+      "title": "Code"
+     },
+     "desc": {
+      "type": "string",
+      "title": "Desc"
+     },
+     "time": {
+      "type": "string",
+      "title": "Time"
+     },
+     "cached": {
+      "type": "boolean",
+      "title": "Cached"
+     },
+     "age_min": {
+      "type": "number",
+      "title": "Age Min"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place",
+     "temp",
+     "code",
+     "desc",
+     "time",
+     "cached",
+     "age_min"
+    ],
+    "title": "Weather"
+   },
+   "WeatherIn": {
+    "properties": {
+     "temp": {
+      "type": "number",
+      "title": "Temp"
+     },
+     "code": {
+      "type": "integer",
+      "title": "Code"
+     },
+     "desc": {
+      "type": "string",
+      "title": "Desc"
+     },
+     "cached": {
+      "type": "boolean",
+      "title": "Cached",
+      "default": false
+     },
+     "age_min": {
+      "type": "number",
+      "title": "Age Min",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "temp",
+     "code",
+     "desc"
+    ],
+    "title": "WeatherIn"
+   }
+  }
+ }
+}
