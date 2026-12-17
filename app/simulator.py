@@ -18,7 +18,8 @@ import threading
 import time
 
 FACES = {"happy", "sad", "sleepy", "confused", "hot", "neutral", "listening", "offline",
-         "angry", "music", "joke", "laugh"}
+         "angry", "music", "joke", "laugh", "smug", "curious", "thinking", "love"}
+FACES_V1 = FACES - {"smug", "curious", "thinking", "love"}      # the firmware before V3
 OFFLINE_AFTER_S = 10
 AUDIO_RATE = 16000
 
@@ -27,7 +28,8 @@ class FakeSerial:
     """A serial-like object (read, write, in_waiting, close) that acts like Dost."""
 
     def __init__(self, temp: float = 24.0, hum: float = 45.0, light: int = 2300,
-                 reading_every_s: float = 1.0, noise: bool = True):
+                 reading_every_s: float = 1.0, noise: bool = True, proto: int = 2):
+        self.proto = proto          # 1: behaves like the firmware before V3
         self.room = {"temp": temp, "hum": hum, "light": light}
         self.reading_every_s = reading_every_s
         self.noise = noise
@@ -38,6 +40,8 @@ class FakeSerial:
         self.led = [0, 0, 0]
         self.servo = None   # accepted and ignored, like the real firmware
         self.buzz = None
+        self.talking_until = 0.0    # the mouth moves until then
+        self.dht_works = True       # False: 0 and 0, like a DHT22 without a data line
 
         self.plugged = True
         self._out = bytearray()
@@ -48,7 +52,7 @@ class FakeSerial:
         self._closed = False
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="fake-dost", daemon=True)
-        self._emit({"t": "boot"})
+        self._emit(self._boot())
         self._thread.start()
 
     # ----- controls for tests and demos -----
@@ -75,7 +79,7 @@ class FakeSerial:
         self.plugged = True
         self._closed = False
         self._last_rx = time.monotonic()
-        self._emit({"t": "boot"})
+        self._emit(self._boot())
 
     def opener(self):
         """For DostLink(opener=...): opening fails while unplugged."""
@@ -129,13 +133,16 @@ class FakeSerial:
             self._out.extend(line + raw)
             self._data.notify_all()
 
+    def _boot(self) -> dict:
+        return {"t": "boot", "fw": "sim", "proto": 2} if self.proto >= 2 else {"t": "boot"}
+
     def _reading(self) -> dict:
         r = self.room
         jitter = (lambda s: random.uniform(-s, s)) if self.noise else (lambda s: 0.0)
         return {
             "t": "s",
-            "temp": round(r["temp"] + jitter(0.2), 1),
-            "hum": round(r["hum"] + jitter(0.5), 1),
+            "temp": round(r["temp"] + jitter(0.2), 1) if self.dht_works else 0,
+            "hum": round(r["hum"] + jitter(0.5), 1) if self.dht_works else 0,
             "light": max(0, min(4095, int(r["light"] + jitter(20)))),
             "ok": True,
         }
@@ -175,7 +182,8 @@ class FakeSerial:
 
         face = msg.get("face")
         if face is not None:
-            self.face = face if face in FACES else "neutral"
+            known = FACES if self.proto >= 2 else FACES_V1
+            self.face = face if face in known else "neutral"
         if isinstance(msg.get("text"), str):
             self.text = msg["text"][:120]   # like the firmware: a joke can be long
         if isinstance(msg.get("led"), list) and len(msg["led"]) == 3:
@@ -185,6 +193,8 @@ class FakeSerial:
             self.servo = msg["servo"]
         if "buzz" in msg:
             self.buzz = msg["buzz"]
+        if self.proto >= 2 and isinstance(msg.get("talk"), int):
+            self.talking_until = time.monotonic() + msg["talk"] / 1000
         self._emit({"t": "ack", "id": msg["id"]})
 
     def _listen(self, msg: dict):
