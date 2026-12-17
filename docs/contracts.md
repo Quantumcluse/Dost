@@ -26,7 +26,7 @@ anything here without all three of us agreeing.
 | Touched | `{"t":"touch"}` | The pad is touched |
 | Sound clip | `{"t":"audio","rate":16000,"bytes":96000}` | Right before the raw sound bytes |
 | Done | `{"t":"ack","id":42}` | Command 42 is now showing |
-| Started | `{"t":"boot"}` | After power-on |
+| Started | `{"t":"boot"}`, since 3.0.0 `{"t":"boot","fw":"3.0.0","proto":2}` | After power-on |
 
 Details:
 
@@ -45,6 +45,17 @@ Details:
 | React | `{"id":42,"face":"happy","text":"84","servo":"nod","buzz":"short","led":[0,200,0]}` | After each decision |
 | Listen | `{"id":43,"cmd":"listen","sec":3}` | To start recording |
 | Still here | `{"cmd":"ping"}` | Every 2 seconds |
+
+### Protocol 2 (V3, not agreed by all three yet)
+
+Only additions; a laptop or a Dost without them keeps working.
+
+- Dost sends `"proto":2` in `boot` and in every reading, and an empty line before `boot`.
+- Four more faces: `smug`, `curious`, `thinking`, `love`. The laptop sends an older face in
+  their place while `proto` is missing.
+- `{"id":44,"talk":2400}`: the laptop speaks for 2400 ms, so the mouth moves. `"talk":0` stops it.
+- The `music` face is now headphones, a swaying head and rising notes.
+- A DHT22 answer with 0 % humidity counts as a failed read (`"ok":false`).
 
 ### Allowed values
 
@@ -112,7 +123,7 @@ def speak(text: str) -> None:
 def understand(text: str) -> tuple[str, float, str | None]:
     """Returns (command, confidence, answer).
     command:    "weather" | "math" | "emotion" | "room_status" | "greeting" | "music"
-                | "joke" | "unknown"
+                | "joke" | "timer" | "unknown"
     confidence: 0.0–1.0 (closeness to the best example sentence)
     answer:     math   -> e.g. "12 x 7 = 84", or "can't do that"
                 emotion -> the face asked for, e.g. "happy" (None if not found)
@@ -146,7 +157,12 @@ CREATE TABLE interactions (
     response_ms REAL,          -- end of speech (or command received) to Dost's ack
     error       TEXT
 );
+
+-- V3: the running timer, so that it survives a restart
+-- timers(id, kind, total_s, ends_at): see app/db.py
 ```
+
+`source` can also be `"dashboard"` and `"idle"` (Dost did it on his own).
 
 One `sensor_readings` row a second. WAL mode is on so the dashboard can read while
 the app writes.
@@ -169,6 +185,21 @@ the app writes.
 | `POST /spotify/disconnect` | Forget the Spotify login (keeps the Client ID) |
 | `POST /spotify/play` | `play` (optionally a `song`), `pause`, `resume` or `next` |
 | `GET /spotify/login`, `/spotify/callback` | The browser login (not on `/docs`) |
+
+Since V3, for the React interface (full description: `docs/openapi.json`):
+
+| Address | What it does |
+|---|---|
+| `GET /events` | Live: `state`, `sensors`, `speech`, `interaction`, `settings` (Server-Sent Events) |
+| `GET /interactions`, `/readings`, `/analytics`, `/journal` | The past: search, charts, numbers, his diary |
+| `GET /export/{table}.csv` | `interactions` or `sensor_readings` as a table |
+| `POST /device/react`, `/device/{clear,sleep,wake,pet}` | Control him by hand |
+| `POST`, `DELETE /timer` | Start or stop a timer or focus session |
+| `GET`, `PATCH /settings` | Read or change settings |
+| `GET /voice`, `POST /voice/say`, `/voice/stop` | His voice |
+| `GET /weather`, `/spotify/search`, `/logs` | Weather now, songs, last log lines |
+
+Requests from other websites are refused (403). Programs without a browser are not affected.
 
 The automatic `/docs` page is shown in the demo. `api/client.py` sends 5 typed
 commands and 2 WAV files, then prints the replies.

@@ -1,5 +1,8 @@
 # Handoff
 
+> **V3 (December 2026):** this file describes version 2. For the present state read
+> [V3_STATUS.md](V3_STATUS.md).
+
 **Part 2 is finished in software; section 7 has its status, commands, decisions and what
 is left to do by hand.** Sections 1 to 6 are the Part 1 notes. Where they say "Part 2
 must build" or "placeholder", that work is now done.

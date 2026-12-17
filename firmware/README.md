@@ -12,7 +12,8 @@ all pins and timings are in `dost/config.h`.
 |---|---|
 | `dost/config.h` | All pins and timings |
 | `dost/sensors.*` | DHT22 every 2 s, LDR every 1 s (average of 8), one reading sent every second |
-| `dost/faces.*` | The 8 faces with U8g2, blinking every 3–6 s, one text line, "DOST" boot screen |
+| `dost/faces.*` | The 16 faces with U8g2, blinking, glances, talking mouth, one text line, "DOST" boot screen |
+| `preview/` | Draws the faces on the computer, without a board |
 | `dost/actuators.*` | Beep patterns (short, double, alert) and RGB LED colour |
 | `dost/audio.*` | INMP441 over I2S, 16000 samples a second, sent in small pieces while recording |
 | `dost/messages.*` | Reads laptop commands, sends readings/touch/audio/ack/boot, offline behaviour |
@@ -49,7 +50,19 @@ From the repo folder:
 arduino-cli compile --fqbn esp32:esp32:esp32 firmware/dost
 ```
 
+## Look at the faces without a board
+
+`preview/preview.py` compiles `dost/faces.cpp` for the computer with the real U8g2 drawing code
+and saves every face as a picture. It shows what would be drawn; it is not a test of the screen.
+
+```sh
+pip install ziglang pillow
+python firmware/preview/preview.py "%USERPROFILE%/Documents/Arduino/libraries/U8g2" preview-out
+```
+
 ## Upload
+
+Version 3.0.0 has **not been on a board yet**. The steps to check it are in `docs/V3_STATUS.md`.
 
 Find the port, then upload:
 
@@ -75,7 +88,7 @@ sudo usermod -aG dialout $USER
 arduino-cli monitor -p COM5 -c baudrate=921600
 ```
 
-You should see `{"t":"boot"}` and then one reading a second, like
+You should see `{"t":"boot","fw":"3.0.0","proto":2}` and then one reading a second, like
 `{"t":"s","temp":24.6,"hum":41.2,"light":2310,"ok":true}`. After 10 s with no
 messages from the laptop, Dost shows the offline face and a dim blue light.
 
@@ -86,7 +99,7 @@ Type commands to test without the laptop program (one line each):
 {"id":1,"face":"happy","text":"84","servo":"nod","buzz":"short","led":[0,200,0]}
 {"id":2,"face":"sleepy","text":"","buzz":"double","led":[0,0,0]}
 {"id":3,"face":"hot","buzz":"alert","led":[255,0,0]}
-{"id":4,"face":"angry"}
+{"id":4,"face":"smug","talk":2000}
 ```
 
 Dost answers each one with `{"t":"ack","id":N}`; an unknown face shows neutral.
