@@ -12,9 +12,13 @@ enum Face {
   FACE_LISTENING,
   FACE_OFFLINE,
   FACE_ANGRY,
-  FACE_MUSIC,     // a song is playing: rolling eyes and sound waves
+  FACE_MUSIC,     // a song is playing: headphones, swaying head, notes
   FACE_JOKE,      // no face: the joke fills the screen
-  FACE_LAUGH      // laughing, with the punchline below
+  FACE_LAUGH,     // laughing, with the punchline below
+  FACE_SMUG,      // pleased with himself: half-closed eyes looking sideways
+  FACE_CURIOUS,   // one big eye, raised eyebrow, looking up
+  FACE_THINKING,  // looking up, dots counting
+  FACE_LOVE       // hearts for eyes
 };
 
 void facesBegin();
@@ -22,7 +26,8 @@ void facesShowBoot();                 // "DOST" splash
 void facesSetFace(Face face);
 Face facesGetFace();
 void facesSetText(const char *text);  // line under the face, or the whole joke ("" clears)
-void facesUpdate(unsigned long now);  // blinking and redraws
+void facesTalk(unsigned long ms);     // moves the mouth for this long (0 stops)
+void facesUpdate(unsigned long now);  // blinking, small movements and redraws
 void facesDrawNow();                  // redraw straight away
 
 // Turns a name like "happy" into a Face. Returns false if unknown.

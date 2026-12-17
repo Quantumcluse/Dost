@@ -16,8 +16,14 @@ static bool blinking = false;
 static unsigned long nextBlink = 0;
 static unsigned long blinkEnd = 0;
 
-static uint16_t frame = 0;            // animation step for the music and laughing faces
+static uint16_t frame = 0;            // animation step, starts at 0 with every new face
 static unsigned long nextFrame = 0;
+
+static bool talking = false;
+static unsigned long talkEnd = 0;
+
+static int gaze = 0;                  // how far the eyes look to the side now, in pixels
+static unsigned long nextGlance = 0;
 
 struct FaceName {
   const char *name;
@@ -37,6 +43,10 @@ static const FaceName FACE_NAMES[] = {
   {"music", FACE_MUSIC},
   {"joke", FACE_JOKE},
   {"laugh", FACE_LAUGH},
+  {"smug", FACE_SMUG},
+  {"curious", FACE_CURIOUS},
+  {"thinking", FACE_THINKING},
+  {"love", FACE_LOVE},
 };
 
 bool faceFromName(const char *name, Face *out) {
@@ -52,11 +62,21 @@ bool faceFromName(const char *name, Face *out) {
 
 static bool canBlink(Face f) {
   return f != FACE_SLEEPY && f != FACE_OFFLINE && f != FACE_MUSIC &&
-         f != FACE_JOKE && f != FACE_LAUGH;
+         f != FACE_JOKE && f != FACE_LAUGH && f != FACE_LOVE;
 }
 
 static bool animated(Face f) {
-  return f == FACE_MUSIC || f == FACE_LAUGH;
+  return f == FACE_MUSIC || f == FACE_LAUGH || f == FACE_SMUG || f == FACE_THINKING ||
+         f == FACE_LOVE;
+}
+
+// Only these two look around by themselves; every other face means something.
+static bool canGlance(Face f) {
+  return f == FACE_NEUTRAL || f == FACE_HAPPY;
+}
+
+static void scheduleGlance(unsigned long now) {
+  nextGlance = now + random(GLANCE_MIN_MS, GLANCE_MAX_MS + 1);
 }
 
 static void scheduleBlink(unsigned long now) {
@@ -67,8 +87,8 @@ static void scheduleBlink(unsigned long now) {
 
 static void eyesOpen(int h) {
   int y = 8 + (22 - h) / 2;
-  u8g2.drawRBox(30, y, 20, h, 5);
-  u8g2.drawRBox(78, y, 20, h, 5);
+  u8g2.drawRBox(30 + gaze, y, 20, h, 5);
+  u8g2.drawRBox(78 + gaze, y, 20, h, 5);
 }
 
 static void eyesClosed() {
@@ -95,6 +115,14 @@ static void mouthWavy() {
   u8g2.drawLine(57, 39, 64, 43);
   u8g2.drawLine(64, 43, 71, 39);
   u8g2.drawLine(71, 39, 78, 43);
+}
+
+// The mouth while speaking: opens and closes with a rhythm that doesn't look mechanical.
+static void mouthTalking() {
+  static const uint8_t OPEN[] = {3, 8, 5, 10, 4, 7, 11, 5, 9, 3, 6};
+  int h = OPEN[frame % sizeof(OPEN)];
+  int w = 22 - h / 2;
+  u8g2.drawRBox(64 - w / 2, 42 - h / 2, w, h, h > 5 ? 3 : 1);
 }
 
 static void drawText() {
@@ -176,24 +204,142 @@ static void drawAngry(bool closed) {
     u8g2.drawLine(26, 2 + t, 52, 10 + t);
     u8g2.drawLine(76, 10 + t, 102, 2 + t);
   }
-  mouthFrown();
+  if (talking) mouthTalking(); else mouthFrown();
 }
 
-// Eyes rolling round in circles, a smile, and sound bars dancing along the bottom.
-static void drawMusic() {
-  float a = frame * 0.35f;
-  int dx = (int)(5 * cosf(a));
-  int dy = (int)(5 * sinf(a));
-  u8g2.drawRFrame(28, 4, 24, 26, 7);
-  u8g2.drawRFrame(76, 4, 24, 26, 7);
-  u8g2.drawDisc(40 + dx, 17 + dy, 4);
-  u8g2.drawDisc(88 + dx, 17 + dy, 4);
-  u8g2.drawCircle(64, 30, 9, U8G2_DRAW_LOWER_LEFT | U8G2_DRAW_LOWER_RIGHT);
-  for (int i = 0; i < 9; i++) {
-    float v = (1.0f + sinf(frame * 0.6f + i * 0.9f)) / 2.0f;   // 0..1
-    int h = 3 + (int)(v * 12);
-    u8g2.drawBox(2 + i * 14, 64 - h, 10, h);
+// A thick arch, open at the bottom: closed, happy eyes and the headband.
+static void arch(int x, int y, int r, int thick, float from, float to) {
+  const int STEPS = r > 20 ? 18 : 8;
+  for (int t = 0; t < thick; t++) {
+    int px = 0, py = 0;
+    for (int i = 0; i <= STEPS; i++) {
+      float a = from + (to - from) * i / STEPS;
+      int nx = x + (int)roundf((r - t) * cosf(a));
+      int ny = y + (int)roundf((r - t) * sinf(a));
+      // above the screen would wrap round: U8g2's coordinates have no minus
+      if (i && py >= 0 && ny >= 0) u8g2.drawLine(px, py, nx, ny);
+      px = nx;
+      py = ny;
+    }
   }
+}
+
+static void drawNote(int x, int y, bool two) {
+  u8g2.drawDisc(x + 2, y + 9, 2);
+  u8g2.drawVLine(x + 4, y, 9);
+  if (two) {
+    u8g2.drawDisc(x + 9, y + 8, 2);
+    u8g2.drawVLine(x + 11, y - 1, 9);
+    u8g2.drawLine(x + 4, y, x + 11, y - 1);
+    u8g2.drawLine(x + 4, y + 1, x + 11, y);
+  } else {
+    u8g2.drawLine(x + 4, y, x + 7, y + 3);
+    u8g2.drawLine(x + 4, y + 1, x + 7, y + 4);
+  }
+}
+
+// Headphones on, eyes closed, head swaying slowly, notes floating up on both sides. The
+// speed is always the same: Dost gets no sound or tempo from Spotify.
+static void drawMusic() {
+  float p = 2 * PI * frame / 20.0f;                    // one sway in 2 s
+  int cx = 64 + (int)roundf(5 * sinf(p));
+  int tilt = (int)roundf(3 * sinf(p));
+  int drop = frame < 4 ? (4 - frame) * 8 : 0;          // the headphones come down first
+
+  arch(cx, 35 - drop, 34, 3, PI * 1.07f, PI * 1.93f);
+  int cup = max(0, 22 - drop);
+  u8g2.drawRBox(cx - 40, max(0, cup - tilt), 10, 22, 4);
+  u8g2.drawRBox(cx + 31, max(0, cup + tilt), 10, 22, 4);
+
+  arch(cx - 15, 31 - tilt / 2, 8, 3, PI * 1.1f, PI * 1.9f);
+  arch(cx + 15, 31 + tilt / 2, 8, 3, PI * 1.1f, PI * 1.9f);
+  if (talking) {
+    mouthTalking();
+  } else {
+    u8g2.drawCircle(cx, 42, 9, U8G2_DRAW_LOWER_LEFT | U8G2_DRAW_LOWER_RIGHT);
+    u8g2.drawCircle(cx, 41, 9, U8G2_DRAW_LOWER_LEFT | U8G2_DRAW_LOWER_RIGHT);
+  }
+
+  if (frame < 6) return;
+  for (int i = 0; i < 2; i++) {
+    int step = (frame + i * 14) % 30;
+    int y = 48 - (step * 46) / 30;
+    int x = (i ? 114 : 3) + (int)roundf(1.5f * sinf(step * 0.4f));
+    drawNote(x, y, i == 1);
+  }
+}
+
+// Half-closed eyes that slide sideways, one raised eyebrow, half a smile.
+static void drawSmug(bool closed) {
+  int look = frame < 2 ? 0 : (frame < 4 ? 2 : 4);
+  if (closed) {
+    eyesClosed();
+  } else {
+    for (int x = 30; x <= 78; x += 48) {
+      u8g2.drawRBox(x, 14, 20, 16, 4);
+      u8g2.setDrawColor(0);
+      u8g2.drawBox(x, 14, 20, 4);                      // the upper lid
+      u8g2.drawDisc(x + 9 + look, 23, 3);
+      u8g2.setDrawColor(1);
+    }
+  }
+  u8g2.drawBox(30, 11, 20, 2);
+  for (int t = 0; t < 3; t++) u8g2.drawLine(77, 9 + t, 99, 4 + t);
+  if (talking) {
+    mouthTalking();
+    return;
+  }
+  for (int t = 0; t < 3; t++) {
+    u8g2.drawLine(53, 43 + t, 68, 43 + t);
+    u8g2.drawLine(68, 43 + t, 76, 40 + t);
+    u8g2.drawLine(76, 40 + t, 80, 35 + t);
+  }
+}
+
+static void drawCurious(bool closed) {
+  if (closed) {
+    eyesClosed();
+  } else {
+    u8g2.drawRBox(31, 11, 18, 18, 5);
+    u8g2.drawRBox(76, 7, 24, 24, 7);
+    u8g2.setDrawColor(0);
+    u8g2.drawDisc(43, 17, 3);
+    u8g2.drawDisc(91, 15, 4);
+    u8g2.setDrawColor(1);
+  }
+  for (int t = 0; t < 2; t++) u8g2.drawLine(78, 3 + t, 100, 1 + t);
+  if (talking) mouthTalking(); else u8g2.drawCircle(64, 41, 4);
+}
+
+static void drawThinking(bool closed) {
+  if (closed) {
+    eyesClosed();
+  } else {
+    for (int x = 30; x <= 78; x += 48) {
+      u8g2.drawRBox(x, 8, 20, 22, 5);
+      u8g2.setDrawColor(0);
+      u8g2.drawDisc(x + 13, 14, 3);
+      u8g2.setDrawColor(1);
+    }
+  }
+  int n = (frame / 4) % 4;
+  for (int i = 0; i < 3; i++) {
+    if (i < n) u8g2.drawDisc(52 + i * 12, 42, 3);
+    else u8g2.drawDisc(52 + i * 12, 42, 1);
+  }
+}
+
+static void drawHeart(int x, int y, int r) {
+  u8g2.drawDisc(x - r, y, r);
+  u8g2.drawDisc(x + r, y, r);
+  u8g2.drawTriangle(x - 2 * r, y + r / 2, x + 2 * r + 1, y + r / 2, x, y + 3 * r);
+}
+
+static void drawLove() {
+  int r = (frame / 4) % 2 ? 5 : 6;                     // a slow heartbeat
+  drawHeart(40, 15, r);
+  drawHeart(88, 15, r);
+  if (talking) mouthTalking(); else mouthSmile();
 }
 
 // Eyes squeezed shut, mouth wide open, bouncing, with "HA" popping up.
@@ -211,23 +357,26 @@ static void drawLaugh() {
   else u8g2.drawStr(112, 10, "HA");
 }
 
+// The ordinary mouth of a face, or the speaking one.
+#define MOUTH(draw) do { if (talking) mouthTalking(); else { draw; } } while (0)
+
 static void drawFace() {
   bool closed = blinking && canBlink(current);
 
   switch (current) {
     case FACE_HAPPY:
       if (closed) eyesClosed(); else eyesOpen(22);
-      mouthSmile();
+      MOUTH(mouthSmile());
       break;
 
     case FACE_SAD:
       if (closed) eyesClosed(); else eyesOpen(18);
-      mouthFrown();
+      MOUTH(mouthFrown());
       break;
 
     case FACE_SLEEPY:
       eyesClosed();
-      mouthFlat(12);
+      MOUTH(mouthFlat(12));
       u8g2.setFont(u8g2_font_6x10_tf);
       u8g2.drawStr(106, 16, "z");
       u8g2.setFont(u8g2_font_7x13B_tf);
@@ -241,14 +390,14 @@ static void drawFace() {
         u8g2.drawRBox(30, 8, 20, 22, 5);
         u8g2.drawRBox(80, 13, 16, 14, 4);
       }
-      mouthWavy();
+      MOUTH(mouthWavy());
       u8g2.setFont(u8g2_font_7x13B_tf);
       u8g2.drawStr(112, 14, "?");
       break;
 
     case FACE_HOT:
       if (closed) eyesClosed(); else eyesOpen(14);
-      u8g2.drawCircle(64, 41, 6);
+      MOUTH(u8g2.drawCircle(64, 41, 6));
       // sweat drop
       u8g2.drawTriangle(108, 22, 116, 22, 112, 12);
       u8g2.drawDisc(112, 24, 4);
@@ -256,7 +405,7 @@ static void drawFace() {
 
     case FACE_NEUTRAL:
       if (closed) eyesClosed(); else eyesOpen(22);
-      mouthFlat(24);
+      MOUTH(mouthFlat(24));
       break;
 
     case FACE_LISTENING:
@@ -289,6 +438,22 @@ static void drawFace() {
       drawLaugh();
       break;
 
+    case FACE_SMUG:
+      drawSmug(closed);
+      break;
+
+    case FACE_CURIOUS:
+      drawCurious(closed);
+      break;
+
+    case FACE_THINKING:
+      drawThinking(closed);
+      break;
+
+    case FACE_LOVE:
+      drawLove();
+      break;
+
     case FACE_JOKE:
       break;  // drawn by drawJoke()
   }
@@ -304,7 +469,7 @@ static void render() {
     drawJoke();
   } else {
     drawFace();
-    if (current != FACE_MUSIC) drawText();   // the music face uses the bottom for its bars
+    if (current != FACE_MUSIC) drawText();   // the notes need the bottom
   }
   u8g2.sendBuffer();
   dirty = false;
@@ -317,6 +482,7 @@ void facesBegin() {
   u8g2.begin();
   randomSeed(esp_random());
   scheduleBlink(millis());
+  scheduleGlance(millis());
 }
 
 void facesShowBoot() {
@@ -337,6 +503,20 @@ void facesSetFace(Face face) {
   if (face != current) {
     current = face;
     blinking = false;
+    frame = 0;
+    nextFrame = millis() + ANIM_FRAME_MS;
+    gaze = 0;
+    scheduleGlance(millis());
+    dirty = true;
+  }
+}
+
+void facesTalk(unsigned long ms) {
+  bool was = talking;
+  talking = ms > 0;
+  talkEnd = millis() + min(ms, (unsigned long)TALK_MAX_MS);
+  if (talking != was) {
+    if (!animated(current)) frame = 0;
     dirty = true;
   }
 }
@@ -386,7 +566,24 @@ void facesUpdate(unsigned long now) {
     }
   }
 
-  if (!booting && animated(current) && (long)(now - nextFrame) >= 0) {
+  if (talking && (long)(now - talkEnd) >= 0) {
+    talking = false;
+    dirty = true;
+  }
+
+  // now and then a look to the side, so he doesn't stare
+  if (!booting && canGlance(current) && !talking && (long)(now - nextGlance) >= 0) {
+    if (gaze == 0) {
+      gaze = random(2) ? 6 : -6;
+      nextGlance = now + GLANCE_MS;
+    } else {
+      gaze = 0;
+      scheduleGlance(now);
+    }
+    dirty = true;
+  }
+
+  if (!booting && (animated(current) || talking) && (long)(now - nextFrame) >= 0) {
     frame++;
     nextFrame = now + ANIM_FRAME_MS;
     dirty = true;

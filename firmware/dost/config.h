@@ -1,6 +1,9 @@
 // All pins and timings for Dost.
 #pragma once
 
+#define FW_VERSION    "3.0.0"
+#define PROTO_VERSION 2       // 2: smug, curious, thinking, love and "talk" (docs/contracts.md)
+
 // ---------- Pins (plan section 5) ----------
 // OLED screen (SSD1306, I2C)
 #define PIN_OLED_SDA 21
@@ -46,7 +49,11 @@
 #define BLINK_DURATION_MS  150
 #define TEXT_MAX_CHARS     21    // one line under a face
 #define TEXT_BUF_CHARS     120   // longest text kept (a joke fills the screen)
-#define ANIM_FRAME_MS      100   // music and laughing faces move this often
+#define ANIM_FRAME_MS      100   // music, laughing, thinking and talking move this often
+#define GLANCE_MIN_MS      6000  // a look to the side, this often while nothing is going on
+#define GLANCE_MAX_MS      15000
+#define GLANCE_MS          900
+#define TALK_MAX_MS        60000 // longest "talk" accepted
 
 // ---------- Buzzer ----------
 #define BEEP_MS      80

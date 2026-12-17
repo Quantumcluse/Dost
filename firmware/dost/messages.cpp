@@ -20,8 +20,11 @@ static void sendDoc(JsonDocument &doc) {
 }
 
 void messagesSendBoot() {
+  Serial.print('\n');   // ends the boot loader's noise, so this line arrives whole
   JsonDocument doc;
   doc["t"] = "boot";
+  doc["fw"] = FW_VERSION;
+  doc["proto"] = PROTO_VERSION;
   sendDoc(doc);
 }
 
@@ -50,6 +53,7 @@ void messagesSendReading(float temp, float hum, int light, bool ok) {
   }
   doc["light"] = light;
   doc["ok"] = ok;
+  doc["proto"] = PROTO_VERSION;   // the laptop may have missed the boot message
   sendDoc(doc);
 }
 
@@ -98,6 +102,12 @@ static void handleReact(JsonDocument &doc, long id) {
     if (beepFromName(doc["buzz"].as<const char *>(), &b)) beepStart(b);
   }
 
+  // how long the laptop will be speaking, in ms (0: it stopped)
+  if (doc["talk"].is<long>()) {
+    long ms = doc["talk"].as<long>();
+    facesTalk(ms > 0 ? ms : 0);
+  }
+
   facesDrawNow();
   messagesSendAck(id);
 }
@@ -106,6 +116,7 @@ static void handleListen(JsonDocument &doc) {
   int sec = doc["sec"].is<int>() ? doc["sec"].as<int>() : 3;
   Face before = facesGetFace();
 
+  facesTalk(0);
   facesSetFace(FACE_LISTENING);
   facesDrawNow();
   if (doc["id"].is<long>()) messagesSendAck(doc["id"].as<long>());
@@ -182,6 +193,7 @@ void messagesUpdate(unsigned long now) {
   now = millis();
   if (!offline && now - lastRx >= OFFLINE_TIMEOUT_MS) {
     offline = true;
+    facesTalk(0);
     facesSetFace(FACE_OFFLINE);
     facesSetText("");
     ledSet(OFFLINE_LED_R, OFFLINE_LED_G, OFFLINE_LED_B);

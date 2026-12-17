@@ -17,7 +17,8 @@ static unsigned long lastSend = 0;
 static void readDht() {
   float t = dht.readTemperature();
   float h = dht.readHumidity();
-  dhtOk = !isnan(t) && !isnan(h);
+  // A DHT22 that is broken or badly connected answers with zeros. 0 % humidity doesn't exist.
+  dhtOk = !isnan(t) && !isnan(h) && h > 0;
   if (dhtOk) {
     temp = t;
     hum = h;
