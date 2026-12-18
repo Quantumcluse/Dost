@@ -11,7 +11,7 @@
 
 .stars { inset: 0 0 calc(100% - var(--horizon-y)) 0; }
 .stars i { position: absolute; inset: 0; opacity: .75; }
-.stars i + i { animation: twinkle 4s ease-in-out infinite alternate; }
+.stars i + i { animation: twinkle 4s steps(12) infinite alternate; }   /* in steps: a few frames a second instead of every frame */
 @keyframes twinkle { to { opacity: .2; } }
 
 /* the sun walks over his world with the real hour; at night it is the moon */
@@ -45,7 +45,7 @@
 
 .clouds { inset: 0 0 calc(100% - var(--horizon-y)) 0; }
 .clouds i { position: absolute; width: 46vw; height: 16vh; border-radius: 50%; --c: rgb(255 255 255 / .5);
-  background: radial-gradient(closest-side, var(--c), transparent); animation: drift 120s linear infinite; }
+  background: radial-gradient(closest-side, var(--c), transparent); animation: drift 120s steps(900) infinite; }  /* a pixel at a time: the glass needn't be redrawn every frame */
 .clouds i:nth-child(1) { top: 8%; left: -10%; }
 .clouds i:nth-child(2) { top: 30%; left: 40%; width: 36vw; animation-duration: 160s; animation-delay: -60s; }
 .clouds i:nth-child(3) { top: 58%; left: 10%; width: 60vw; height: 12vh; animation-duration: 200s; animation-delay: -20s; }
@@ -119,3 +119,8 @@
 /* a focus session: his world grows quiet. The light dims a little and the specks stop. */
 .app[data-focus] .motes, .app[data-focus] .clouds { opacity: 0; transition: opacity 3s; }
 .app[data-focus] .sky, .app[data-focus] .floor { filter: saturate(.7) brightness(.94); transition: filter 3s; }
+
+/* while you read a pane, his world holds still: nothing behind the glass has to be redrawn */
+.motes { transition: opacity 1.2s; }
+.app[data-pane] .motes { opacity: 0; }
+.app[data-pane] .motes i { animation-play-state: paused; }

@@ -41,6 +41,7 @@ const STAR_LAYERS = [starLayer(false), starLayer(true)];
 const MOTES = Array.from({ length: 9 }, (_, i) => ({ x: 18 + ((i * 37) % 64), d: (i * 2.3) % 14, t: 16 + ((i * 5) % 9) }));
 
 export const World = memo(function World({ sky, cover }: { sky: Sky; cover: string | null }) {
+  const playing = useLive((l) => l.link === "on" && !!l.state?.music.playing);   // specks of light dance only with a song: alone they cost the page 60 frames a second
   const night = sky.sun.moon || sky.light === "dark";
   const clear = !sky.kind || sky.kind === "clear";
   return (
@@ -60,7 +61,7 @@ export const World = memo(function World({ sky, cover }: { sky: Sky; cover: stri
       {sky.kind === "fog" && <div className="fog" />}
       {sky.light === "lamp" && <div className="lamp" />}
       <FloorMarks />
-      <div className="motes">{MOTES.map((m, i) => <i key={i} style={{ left: `${m.x}%`, animationDelay: `-${m.d}s`, animationDuration: `${m.t}s` }} />)}</div>
+      {playing && <div className="motes">{MOTES.map((m, i) => <i key={i} style={{ left: `${m.x}%`, animationDelay: `-${m.d}s`, animationDuration: `${m.t}s` }} />)}</div>}
       <i className="grain" />
     </div>
   );
