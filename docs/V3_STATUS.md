@@ -9,7 +9,7 @@ code. The other `V3_*.md` files are the plan it started from; where they differ,
 | Part | State | Checked how |
 |---|---|---|
 | One state for both bodies, live events, timers, settings | Built | Automatic tests, simulated Dost |
-| React interface: Dost, his satellites and lenses (redesigned 2026-12-18) | Built | Automatic tests in Edge, screenshots |
+| React interface: Dost in his world, the dock and panes (redesigned again 2026-12-18) | Built | Automatic tests in Edge, screenshots |
 | Dost's own voice (Kitten TTS, changed to a robot boy) | Built | Measured. **Nobody has judged the sound yet** |
 | Firmware 3.0.0: headphones, 4 new faces, talking mouth | Built, compiles | Drawn on the computer. **Never on a board** |
 | Own window | Built | Opened, used and closed with the simulated Dost |
@@ -20,7 +20,7 @@ The board on the desk still runs the firmware of `a4d935f`. The new program is m
 work with it (tested with a simulated old Dost): new faces are replaced by the nearest old one, and
 the mouth doesn't move there.
 
-![Dost at night, with a focus session running](images/v3-night.jpg)
+![Dost at night, with a focus session running around him](images/v3-night.jpg)
 
 More: [day](images/v3-home.jpg), [music](images/v3-music.jpg), [the room](images/v3-room.jpg),
 [asleep in a dark room](images/v3-asleep.jpg), [the device](images/v3-device.jpg),
@@ -31,34 +31,49 @@ are made up.
 
 ## The interface
 
-No room and no pages. Dost stands in the middle on a glass dock, and everything else is arranged
-around him.
+Redesigned a second time on 2026-12-18. The first redesign (satellites on a ring and lenses)
+read like a smart-home diagram, and the purple Dost looked like many other robots. This one puts
+him in a small world of his own, under a layer of glass.
 
-- **Dost** has a big screen for a head, like the small screen of the real one, with a cap of
-  "hair" whose fringe falls over the screen and a curl for an antenna. The tip of the curl and his
-  chest show the real LED's colour. Ear pods light up while he listens; headphones snap onto them
-  for music. All 16 faces of the desk Dost, the talking mouth, blinking, glances and swaying stay
-  as before; new are a wave when the window opens, a hop for happy faces, leaning into the
-  pointer when it is on his head, and looking at whatever you open or type.
-- **The light around him** is real: the hour and the weather outside, night when his light
-  sensor says the room is dark, a warm lamp when the room is lit in the evening, and the colours
-  of the song's cover while it plays (only if the cover can be read; otherwise nothing is made
-  up). Two tones follow from that: light (day) and deep (dusk, night, dark room).
-- **Satellites**: glass orbs on a ring around him, which passes behind his head and in front of
-  his body: the room (temperature, with the weather outside as its moon), the timer, music (the
-  record itself) and memory (talks today). He glances at the one under the pointer.
-- **Lenses**: pressing a satellite makes it grow into a lens on its own side, and Dost steps
-  aside and looks at it. The others step back. Beads at the top of a lens open the others; Esc
-  and Back close it. Device, Settings and Help are the buttons at the top right.
-- **Talking** is the line at the bottom. When you click into it, suggestions appear. The old Talk
-  and Journal panels are now one lens, **Memory**: his diary with today's moments on a line from
-  midnight to midnight, every conversation with search, and the numbers.
-- New: a timer or focus session can be started by hand (Timer lens), the Room lens shows the
-  light against his sleep and wake levels, the Device lens shows his real faces to pick from,
-  and Settings has "Less transparency" for solid surfaces.
-- Small windows: Dost on top, the satellites in a row, a lens comes up from below.
-- Glass is used for the things that float (satellites, lenses, the talk line, the bubble), never
-  for things inside a lens. Fonts: Unbounded for Dost's words and numbers, Manrope for the rest.
+- **Dost** has a new body: a wide porcelain head with a dark glass visor for a face, ear fins
+  with red edges that show his mood (up when curious or listening, down when sad or asleep, one
+  up when confused), floating mitten hands, a small body with the real LED's colour in its core,
+  and a red knitted scarf, which is how you know him without the logo. He hovers over a glossy
+  floor and is reflected in it. All 16 faces of the desk Dost, the talking mouth, blinking,
+  glances, the wave, the hop and the patting stay; the scarf tail and fins follow his movement
+  with a little delay, and the fins twitch now and then. Headphones come down for music.
+  `?gallery` shows every face; `?gallery&hero=sad` shows one large.
+- **His world** is a horizon, not a room. The sun crosses the sky with the real hour and is the
+  moon at night. The weather outside is in his sky (clouds, rain, snow, fog). When the light
+  sensor says your room is dark, it's night in his world; a lit room in the evening is a lamp.
+  While a song plays, its cover rises behind him like a sun, the arc around it is how far the
+  song has got, and its colours mix into the sky of that hour (only if the cover can be read;
+  nothing is made up). While he listens, rings spread over the floor. A timer or focus session is
+  a ring of light around his feet that runs out; in a focus session the clouds go and the light
+  dims a little. Two tones follow: light (day) and deep (dusk, night, dark room).
+- **The dock** at his feet: Music, Room, Memory and Focus, each a labelled button that shows how
+  it is now (the cover and song, the temperature or "check sensor", the countdown with a stop
+  button), with the talk line in the middle. Typing anywhere goes to the talk line. Device,
+  Settings and Help are labelled buttons at the top right.
+- **Panes**: what you open appears as a glass pane beside him, as high as its content. He steps
+  aside and looks at it; it never covers him or the dock (tested at four sizes). Esc and Back
+  close it, and focus goes back to the button that opened it. Room and Music open on his left,
+  the rest on his right. Each pane starts with a sentence from Dost about real readings, in his
+  own type, before the numbers.
+- **Glass** in three weights: regular for panes, the dock and the top buttons, clear for the talk
+  line and his words, and plain fills inside a pane. In Edge and the window, the rim of the glass
+  bends what is behind it like a thick lens, and the pointer is a light that the rims catch; far
+  things (sun, album, clouds, stars) shift a little against it. "Less transparency" in Settings,
+  or the Windows setting, makes everything solid.
+- **Type**: Geist for the interface, Fraunces (soft) only for what Dost says: his speech bubble,
+  his sentences in the panes, and his diary.
+- Small windows (under 860 px): Dost on top, the talk line and the dock below him, panes as
+  sheets from the bottom.
+
+Where it is in the code: `web/src/avatar` (his drawing and the springs that move it),
+`web/src/scene/World.tsx` and `styles/world.css` (his world), `web/src/ui/Dock.tsx`,
+`ui/Pane.tsx`, `ui/liquid.ts` (the bending glass and the pointer light), `styles/tokens.css`
+(colours, glass and type). The backend, its routes and the firmware were not changed.
 
 ## How it works now
 
@@ -122,7 +137,7 @@ takes about 4 s if it isn't there yet. Samples to listen to: `D:\antigravity\Dos
 |---|---|
 | Python (`python -m pytest`) | 572 passed |
 | Interface units (`npm test`) | 14 passed |
-| Interface with the real program and the simulated Dost, in Edge (`npm run e2e`) | 24 passed, including no overlaps at five window sizes and no lens over Dost |
+| Interface with the real program and the simulated Dost, in Edge (`npm run e2e`) | 27 passed, including nothing cut off or overlapping at six window sizes (1920 x 1080 to 420 x 800) and no pane over Dost or the dock |
 | Firmware | Compiles: 28 % of flash, 6 % of memory |
 | Firmware drawing on the computer (`firmware/preview`) | Looked at: all 16 faces. Found and fixed a headband that wrapped round the screen |
 | **Physical Dost with V3** | **Not tested at all** |
@@ -133,8 +148,9 @@ Dost with the old firmware. It only showed correctly that nobody was plugged in.
 No test played a sound, used a microphone or talked to a real Spotify account. The Spotify tests
 use a fake Spotify.
 
-Cost: the page uses about 9 % of one core while he rests, also with a lens open, and 3 MB of
-script memory (the first interface: about 8 %). The program
+Cost: the page uses about 10 to 12 % of one core while he rests, by day and by night and with a
+pane open, and about 3.5 MB of script memory (the previous interface: about 9 %). Measured
+in Edge at 1280 x 800 with the simulated Dost; not measured while a song plays. The program
 uses 2 % of one core and about 715 MB, nearly all of it the AI models.
 The `.exe` shows its window after 2 to 3 s, is ready after about 15 s, and closes in 4 s. Once the
 models are downloaded, starting needs no internet.
@@ -144,8 +160,8 @@ models are downloaded, starting needs no internet.
 After uploading firmware 3.0.0 (this needs Hadi's go-ahead; the backup of the old flash is in
 `D:\antigravity\Dost-backups`):
 
-1. Start Dost. The Device lens (top right) shows firmware 3.0.0 and no "older" notice.
-2. Press every face in the Device lens. Both bodies show the same one within half a second.
+1. Start Dost. Device (top right) shows firmware 3.0.0 and no "older" notice.
+2. Press every face under Device. Both bodies show the same one within half a second.
 3. Ask something. The mouth on the small screen moves as long as the voice, and stops with it.
 4. Play a song on Spotify. Headphones come down, the head sways, notes rise. Pause: they go.
 5. Touch the pad while he talks. He stops and listens.

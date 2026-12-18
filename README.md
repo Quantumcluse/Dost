@@ -9,7 +9,7 @@ or dark, it reacts differently.
 | `firmware/dost/` | Arduino code for the ESP32 |
 | `app/` | Main laptop program: USB link, voice, AI, decision rules, database |
 | `api/` | FastAPI server (runs inside the main program) and the demo script |
-| `web/` | The interface: Dost and his satellites, in React |
+| `web/` | The interface: Dost in his world, in React |
 | `dashboard/` | The older Streamlit dashboard |
 | `tests/` | Automatic tests |
 | `data/` | Database, saved weather, error log; `sample.db` is an example |
