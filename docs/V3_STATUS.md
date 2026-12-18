@@ -1,6 +1,7 @@
 # V3: what is actually built
 
-State on 2026-12-17, branch `feat/v3`. Not pushed, not merged. This file describes the real
+State on 2026-12-18, branch `feat/v3-interface` (the interface redesign, on top of `feat/v3`).
+Not pushed, not merged. This file describes the real
 code. The other `V3_*.md` files are the plan it started from; where they differ, this one is right.
 
 ## State at a glance
@@ -8,7 +9,7 @@ code. The other `V3_*.md` files are the plan it started from; where they differ,
 | Part | State | Checked how |
 |---|---|---|
 | One state for both bodies, live events, timers, settings | Built | Automatic tests, simulated Dost |
-| React interface "Window Seat" with the virtual Dost | Built | Automatic tests in Edge, screenshots |
+| React interface: Dost, his satellites and lenses (redesigned 2026-12-18) | Built | Automatic tests in Edge, screenshots |
 | Dost's own voice (Kitten TTS, changed to a robot boy) | Built | Measured. **Nobody has judged the sound yet** |
 | Firmware 3.0.0: headphones, 4 new faces, talking mouth | Built, compiles | Drawn on the computer. **Never on a board** |
 | Own window | Built | Opened, used and closed with the simulated Dost |
@@ -19,10 +20,45 @@ The board on the desk still runs the firmware of `a4d935f`. The new program is m
 work with it (tested with a simulated old Dost): new faces are replaced by the nearest old one, and
 the mouth doesn't move there.
 
-![Music](images/v3-music.png)
+![Dost at night, with a focus session running](images/v3-night.jpg)
 
-More: [asleep](images/v3-asleep.png), [all faces](images/v3-faces.png),
+More: [day](images/v3-home.jpg), [music](images/v3-music.jpg), [the room](images/v3-room.jpg),
+[asleep in a dark room](images/v3-asleep.jpg), [the device](images/v3-device.jpg),
+[all faces](images/v3-faces.jpg),
 [the same faces on the small screen, drawn by the firmware code](images/v3-oled.png).
+The screenshots show simulated states from the tests, not the real Dost; the song and its cover
+are made up.
+
+## The interface
+
+No room and no pages. Dost stands in the middle on a glass dock, and everything else is arranged
+around him.
+
+- **Dost** has a big screen for a head, like the small screen of the real one, with a cap of
+  "hair" whose fringe falls over the screen and a curl for an antenna. The tip of the curl and his
+  chest show the real LED's colour. Ear pods light up while he listens; headphones snap onto them
+  for music. All 16 faces of the desk Dost, the talking mouth, blinking, glances and swaying stay
+  as before; new are a wave when the window opens, a hop for happy faces, leaning into the
+  pointer when it is on his head, and looking at whatever you open or type.
+- **The light around him** is real: the hour and the weather outside, night when his light
+  sensor says the room is dark, a warm lamp when the room is lit in the evening, and the colours
+  of the song's cover while it plays (only if the cover can be read; otherwise nothing is made
+  up). Two tones follow from that: light (day) and deep (dusk, night, dark room).
+- **Satellites**: glass orbs on a ring around him, which passes behind his head and in front of
+  his body: the room (temperature, with the weather outside as its moon), the timer, music (the
+  record itself) and memory (talks today). He glances at the one under the pointer.
+- **Lenses**: pressing a satellite makes it grow into a lens on its own side, and Dost steps
+  aside and looks at it. The others step back. Beads at the top of a lens open the others; Esc
+  and Back close it. Device, Settings and Help are the buttons at the top right.
+- **Talking** is the line at the bottom. When you click into it, suggestions appear. The old Talk
+  and Journal panels are now one lens, **Memory**: his diary with today's moments on a line from
+  midnight to midnight, every conversation with search, and the numbers.
+- New: a timer or focus session can be started by hand (Timer lens), the Room lens shows the
+  light against his sleep and wake levels, the Device lens shows his real faces to pick from,
+  and Settings has "Less transparency" for solid surfaces.
+- Small windows: Dost on top, the satellites in a row, a lens comes up from below.
+- Glass is used for the things that float (satellites, lenses, the talk line, the bubble), never
+  for things inside a lens. Fonts: Unbounded for Dost's words and numbers, Manrope for the rest.
 
 ## How it works now
 
@@ -85,8 +121,8 @@ takes about 4 s if it isn't there yet. Samples to listen to: `D:\antigravity\Dos
 | Kind | Result |
 |---|---|
 | Python (`python -m pytest`) | 572 passed |
-| Interface units (`npm test`) | 13 passed |
-| Interface with the real program and the simulated Dost, in Edge (`npm run e2e`) | 18 passed |
+| Interface units (`npm test`) | 14 passed |
+| Interface with the real program and the simulated Dost, in Edge (`npm run e2e`) | 24 passed, including no overlaps at five window sizes and no lens over Dost |
 | Firmware | Compiles: 28 % of flash, 6 % of memory |
 | Firmware drawing on the computer (`firmware/preview`) | Looked at: all 16 faces. Found and fixed a headband that wrapped round the screen |
 | **Physical Dost with V3** | **Not tested at all** |
@@ -97,7 +133,8 @@ Dost with the old firmware. It only showed correctly that nobody was plugged in.
 No test played a sound, used a microphone or talked to a real Spotify account. The Spotify tests
 use a fake Spotify.
 
-Cost: the page uses about 8 % of one core while he rests and 4 MB of script memory. The program
+Cost: the page uses about 9 % of one core while he rests, also with a lens open, and 3 MB of
+script memory (the first interface: about 8 %). The program
 uses 2 % of one core and about 715 MB, nearly all of it the AI models.
 The `.exe` shows its window after 2 to 3 s, is ready after about 15 s, and closes in 4 s. Once the
 models are downloaded, starting needs no internet.
@@ -107,8 +144,8 @@ models are downloaded, starting needs no internet.
 After uploading firmware 3.0.0 (this needs Hadi's go-ahead; the backup of the old flash is in
 `D:\antigravity\Dost-backups`):
 
-1. Start Dost. Device panel shows firmware 3.0.0 and no "older" notice.
-2. Press every face in the Device panel. Both bodies show the same one within half a second.
+1. Start Dost. The Device lens (top right) shows firmware 3.0.0 and no "older" notice.
+2. Press every face in the Device lens. Both bodies show the same one within half a second.
 3. Ask something. The mouth on the small screen moves as long as the voice, and stops with it.
 4. Play a song on Spotify. Headphones come down, the head sways, notes rise. Pause: they go.
 5. Touch the pad while he talks. He stops and listens.

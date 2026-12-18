@@ -9,7 +9,7 @@ or dark, it reacts differently.
 | `firmware/dost/` | Arduino code for the ESP32 |
 | `app/` | Main laptop program: USB link, voice, AI, decision rules, database |
 | `api/` | FastAPI server (runs inside the main program) and the demo script |
-| `web/` | The interface: Dost's room, in React |
+| `web/` | The interface: Dost and his satellites, in React |
 | `dashboard/` | The older Streamlit dashboard |
 | `tests/` | Automatic tests |
 | `data/` | Database, saved weather, error log; `sample.db` is an example |
@@ -92,7 +92,7 @@ Replace `COM5` with the port from `board list`. The firmware compiles; uploading
 python app/main.py --sim --window
 ```
 
-This opens Dost's room in its own window. Without `--window`, open <http://127.0.0.1:8000>.
+This opens Dost in his own window. Without `--window`, open <http://127.0.0.1:8000>.
 `--mute` plays no sound.
 
 A fake Dost takes the place of the USB device. Type commands such as
