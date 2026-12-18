@@ -20,6 +20,8 @@ export const REST = {
   // arms: shoulder and elbow, in degrees away from the body
   armL: 17, elbowL: -12, armR: 17, elbowR: -12,
   headphones: 0, ears: 0, dots: 0, zzz: 0, sweat: 0, question: 0,
+  // ear fins, in degrees up from where they rest; the right one can go its own way
+  perk: 0, perkR: 0,
 };
 export type Pose = typeof REST;
 export type Glyph = "arch" | "squeeze" | "heart" | "cross";
@@ -29,21 +31,21 @@ const look = (change: Partial<Pose>, glyph: Glyph = "arch"): Look => ({ pose: { 
 
 export const FACES: Record<Face, Look> = {
   neutral: look({}),
-  happy: look({ bend: 0.95, wide: 58, cheeks: 0.8, headY: -4, armL: 24, armR: 24 }),
-  sad: look({ eye: 36, bend: -0.75, wide: 40, gazeY: 7, headY: 10, tilt: -4, brow: 1, browY: -2, browTurn: -14, armL: 9, armR: 9, elbowL: -4, elbowR: -4 }),
-  sleepy: look({ eye: 5, bend: 0, wide: 22, gazeY: 8, headY: 16, tilt: 7, lean: 2, zzz: 1, armL: 10, armR: 10, elbowL: -4, elbowR: -4 }),
-  confused: look({ right: 0.66, bend: 0, wide: 54, wave: 1, tilt: 9, brow: 1, browRight: -8, browTurn: 3, question: 1, armR: 118, elbowR: -42 }),
-  hot: look({ eye: 28, bend: 0.1, wide: 24, open: 0.55, sweat: 1, headY: 7, cheeks: 1, armL: 30, armR: 30, elbowL: 6, elbowR: 6 }),
-  listening: look({ eye: 56, bend: 0.2, wide: 16, open: 0.3, ears: 1, headY: -6, tilt: -5, lean: 3, brow: 1, browY: -6, armR: 125, elbowR: -28 }),
-  offline: look({ glyph: 1, bend: 0, wide: 46, headY: 12, armL: 8, armR: 8 }, "cross"),
-  angry: look({ eye: 40, slant: 1, bend: -0.7, wide: 40, brow: 1, browY: 5, browTurn: 20, headY: 4, armL: 48, armR: 48, elbowL: 100, elbowR: 100 }),
+  happy: look({ bend: 0.95, wide: 58, cheeks: 0.8, headY: -4, armL: 24, armR: 24, perk: 12 }),
+  sad: look({ eye: 36, bend: -0.75, wide: 40, gazeY: 7, headY: 10, tilt: -4, brow: 1, browY: -2, browTurn: -14, armL: 9, armR: 9, elbowL: -4, elbowR: -4, perk: -46 }),
+  sleepy: look({ eye: 5, bend: 0, wide: 22, gazeY: 8, headY: 16, tilt: 7, lean: 2, zzz: 1, armL: 10, armR: 10, elbowL: -4, elbowR: -4, perk: -56 }),
+  confused: look({ right: 0.66, bend: 0, wide: 54, wave: 1, tilt: 9, brow: 1, browRight: -8, browTurn: 3, question: 1, armR: 118, elbowR: -42, perkR: 28, perk: -6 }),
+  hot: look({ eye: 28, bend: 0.1, wide: 24, open: 0.55, sweat: 1, headY: 7, cheeks: 1, armL: 30, armR: 30, elbowL: 6, elbowR: 6, perk: -28 }),
+  listening: look({ eye: 56, bend: 0.2, wide: 16, open: 0.3, ears: 1, headY: -6, tilt: -5, lean: 3, brow: 1, browY: -6, armR: 125, elbowR: -28, perk: 26 }),
+  offline: look({ glyph: 1, bend: 0, wide: 46, headY: 12, armL: 8, armR: 8, perk: -60 }, "cross"),
+  angry: look({ eye: 40, slant: 1, bend: -0.7, wide: 40, brow: 1, browY: 5, browTurn: 20, headY: 4, armL: 48, armR: 48, elbowL: 100, elbowR: 100, perk: -34 }),
   music: look({ glyph: 1, bend: 0.75, wide: 38, headphones: 1, cheeks: 0.5 }, "arch"),
-  joke: look({ bend: 0.6, wide: 46, smirk: 0.5, brow: 1, browY: -7, pupil: 1, pupilX: 3, tilt: 4, armR: 80, elbowR: -70 }),
-  laugh: look({ glyph: 1, bend: 0.42, wide: 62, open: 0.8, cheeks: 1, headY: -2, armL: 35, armR: 35, elbowL: 100, elbowR: 100 }, "squeeze"),
-  smug: look({ eye: 40, lid: 0.36, pupil: 1, pupilX: 8, bend: 0.12, wide: 48, smirk: 1, brow: 1, browRight: -9, browTurn: -2, tilt: -5, armL: 50, elbowL: 102, armR: 50, elbowR: 102 }),
-  curious: look({ eye: 40, right: 1.28, pupil: 1, pupilX: 5, pupilY: -6, bend: 0.1, wide: 14, open: 0.28, brow: 0.6, browRight: -9, tilt: 10, lean: 4, headY: -4 }),
-  thinking: look({ pupil: 1, pupilX: 6, pupilY: -9, bend: 0, wide: 0, dots: 1, tilt: -6, armR: 70, elbowR: 220 }),
-  love: look({ glyph: 1, bend: 1, wide: 56, cheeks: 1, headY: -6, tilt: 4, armL: 70, elbowL: 218, armR: 70, elbowR: 218 }, "heart"),
+  joke: look({ bend: 0.6, wide: 46, smirk: 0.5, brow: 1, browY: -7, pupil: 1, pupilX: 3, tilt: 4, armR: 80, elbowR: -70, perk: 6, perkR: 14 }),
+  laugh: look({ glyph: 1, bend: 0.42, wide: 62, open: 0.8, cheeks: 1, headY: -2, armL: 35, armR: 35, elbowL: 100, elbowR: 100, perk: 16 }, "squeeze"),
+  smug: look({ eye: 40, lid: 0.36, pupil: 1, pupilX: 8, bend: 0.12, wide: 48, smirk: 1, brow: 1, browRight: -9, browTurn: -2, tilt: -5, armL: 50, elbowL: 102, armR: 50, elbowR: 102, perk: -8, perkR: 16 }),
+  curious: look({ eye: 40, right: 1.28, pupil: 1, pupilX: 5, pupilY: -6, bend: 0.1, wide: 14, open: 0.28, brow: 0.6, browRight: -9, tilt: 10, lean: 4, headY: -4, perk: 18, perkR: 8 }),
+  thinking: look({ pupil: 1, pupilX: 6, pupilY: -9, bend: 0, wide: 0, dots: 1, tilt: -6, armR: 70, elbowR: 220, perk: 2, perkR: -14 }),
+  love: look({ glyph: 1, bend: 1, wide: 56, cheeks: 1, headY: -6, tilt: 4, armL: 70, elbowL: 218, armR: 70, elbowR: 218, perk: 18 }, "heart"),
 };
 
 /** What the virtual Dost does with the state. The face is always the one on the desk. */

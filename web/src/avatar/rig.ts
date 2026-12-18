@@ -12,13 +12,15 @@ const KEYS = Object.keys(REST) as (keyof Pose)[];
 const STIFF: Partial<Record<keyof Pose, number>> = {
   eye: 420, lid: 320, glyph: 360, bend: 300, wide: 300, gazeX: 260, gazeY: 260, pupilX: 220, pupilY: 220,
   tilt: 90, headX: 90, headY: 110, lean: 70, armL: 80, armR: 80, elbowL: 95, elbowR: 95, headphones: 120,
+  perk: 150, perkR: 150,
 };
 /** Numbers that go from 0 to 1 instead of being pixels or degrees. */
 const SMALL = { lid: 1, slant: 1, right: 1, pupil: 1, brow: 1, bend: 1, open: 1, smirk: 1, wave: 1, glyph: 1, cheeks: 1, headphones: 1, ears: 1, dots: 1, zzz: 1, sweat: 1, question: 1 };
 const SWAY_S = 2;           // like the small screen: the same slow sway for every song
 const EYE_X = 43, EYE_W = 34;
-/** Lengths of his short arms. */
-export const ARM = { upper: 30, fore: 24 };
+/** His arms can't be seen, only his hands, which float where the hands of these arms would be. */
+export const ARM = { upper: 28, fore: 26 };
+const SHOULDER = { x: 66, y: -158 };
 /** Faces that make him bounce a little when they arrive. */
 const BOUNCY = new Set(["happy", "laugh", "love", "joke", "smug"]);
 
@@ -45,13 +47,16 @@ export class Rig {
   private twice = false;
   private nextGaze = 3;
   private gaze = { x: 0, y: 0 };
-  private nextSwing = 6;
-  private swingAt = -10;
   private sway = 0;                 // how strongly he moves to the music now, 0 to 1
   private voice = 0;
   private pointer: { x: number; y: number; at: number; over: boolean } | null = null;
   private waveAt = 0.7;             // he waves hello soon after the window opens
   private lastLook: unknown = null;
+  private hop = { y: 0, v: 0 };
+  private tail = { a: 0, v: 0 };
+  private twitchL = -9;
+  private twitchR = -9;
+  private nextTwitch = 4;
 
   constructor(svg: Element, private input: () => RigInput, private still = false) {
     svg.querySelectorAll<SVGElement>("[data-part]").forEach((e) => { this.part[e.dataset.part!] = e; });
@@ -59,7 +64,7 @@ export class Rig {
 
   /** Something quick is going on: draw every frame. Otherwise half of them are enough. */
   get lively() {
-    return this.blinkAt >= 0 || !!this.input().speech || KEYS.some((k) => Math.abs(this.speed[k]) > (k in SMALL ? 0.4 : 12));
+    return this.blinkAt >= 0 || !!this.input().speech || Math.abs(this.hop.v) > 20 || Math.abs(this.tail.v) > 30 || KEYS.some((k) => Math.abs(this.speed[k]) > (k in SMALL ? 0.4 : 12));
   }
 
   /** Where the pointer is seen from his face, each way from -1 to 1. */
@@ -81,7 +86,7 @@ export class Rig {
 
     const awake = !i.asleep && i.look.pose.eye > 10;
     if (i.look !== this.lastLook) {                     // a new face: a small hop for the happy ones
-      if (this.lastLook && BOUNCY.has(faceOf(i.look))) this.speed.headY -= 90;
+      if (this.lastLook && BOUNCY.has(faceOf(i.look))) { this.speed.headY -= 60; this.hop.v -= 230; }
       this.lastLook = i.look;
     }
     const waving = t - this.waveAt;
@@ -134,6 +139,17 @@ export class Rig {
     } else this.blinkAt = -1;
 
     this.sway += ((i.music ? 1 : 0) - this.sway) * Math.min(1, dt * 2.5);
+    // springs of their own: the whole body after a hop, and the end of the scarf
+    this.hop.v += (-260 * this.hop.y - 16 * this.hop.v) * dt;
+    this.hop.y += this.hop.v * dt;
+    const swing = Math.sin((t * 2 * Math.PI) / SWAY_S) * this.sway;
+    const want = -this.now.tilt * 0.6 - this.now.lean * 1.5 - swing * 14 + this.hop.v * 0.05 + this.speed.headX * 0.08 + Math.sin(t * 1.3) * 2.5;
+    this.tail.v += (90 * (want - this.tail.a) - 7 * this.tail.v) * dt;
+    this.tail.a += this.tail.v * dt;
+    if (awake && t > this.nextTwitch) {                // an ear fin twitches, like an animal's
+      if (Math.random() < 0.5) this.twitchL = t; else this.twitchR = t;
+      this.nextTwitch = t + between(4, 13);
+    }
     this.draw(i, t, blink);
   }
 
@@ -152,10 +168,29 @@ export class Rig {
     this.voice += (heard - this.voice) * (this.still ? 1 : 0.5);
     const v = this.still ? 0 : this.voice;
 
-    this.set("body", "transform", `rotate(${f(p.lean * 0.6 + beat * 1.4)}) scale(1 ${f(1 + breath * 0.008)})`);
+    // he hovers: a slow float, lower and slower while he sleeps, a hop for happy faces
+    const hover = this.still ? 0 : Math.sin((t * 2 * Math.PI) / (i.asleep ? 6 : 3.4)) * (i.asleep ? 3 : 7) + bob * 5;
+    const y = -hover + this.hop.y + (i.asleep ? 22 : 0);
+    this.set("float", "transform", `translate(0 ${f(y)})`);
+    const height = Math.max(0, 54 - y);
+    this.set("shadow", "transform", `scale(${f(1.25 - height / 220)})`);
+    this.set("shadow", "opacity", f(Math.max(0.25, Math.min(1, 1.5 - height / 110))));
+
+    const turn = p.lean * 0.6 + beat * 1.4;
+    this.set("body", "transform", `rotate(${f(turn)} 0 -110) translate(0 -54) scale(1 ${f(1 + breath * 0.012)}) translate(0 54)`);
+    this.set("scarf", "transform", `rotate(${f(turn)} 0 -110) translate(0 ${f(-breath * 0.8)})`);
     this.set("head", "transform",
-      `translate(${f(p.headX + beat * 8)} ${f(p.headY - breath * 1.7 + bob * 4 - v * 2.5)}) rotate(${f(p.tilt + p.lean + beat * 4.5)} 0 -176)`);
-    this.set("antenna", "transform", `rotate(${f(-p.tilt * 0.6 - this.speed.tilt * 0.14 + this.speed.headY * 0.05 - beat * 8)} -6 -424)`);
+      `translate(${f(p.headX + beat * 8)} ${f(p.headY - breath * 1.7 + bob * 4 - v * 2.5)}) rotate(${f(p.tilt + p.lean + beat * 4.5)} 0 -190)`);
+
+    // ear fins: where the face wants them, folded under headphones, a twitch now and then
+    const phones = Math.max(0, Math.min(1.05, p.headphones));
+    const twitch = (at: number) => { const d = t - at; return d > 0 && d < 0.34 ? Math.sin((d / 0.34) * Math.PI) * 16 : 0; };
+    const quiver = Math.max(0, p.ears) * Math.sin(t * 31) * 1.6;
+    const glee = Math.max(0, p.bend - 0.7) * Math.sin(t * 9) * 5 * (this.still ? 0 : 1);
+    const lag = this.still ? 0 : -this.hop.v * 0.035 - this.speed.headY * 0.03;
+    const base = 14 + p.perk - phones * 62 + quiver + lag + (this.still ? 0 : breath * 1.2);
+    this.set("finL", "transform", `rotate(${f(-(base + glee + twitch(this.twitchL)))})`);
+    this.set("finR", "transform", `rotate(${f(-(base + p.perkR - glee + twitch(this.twitchR)))})`);
     for (const side of ["earL", "earR"]) this.set(side, "opacity", f(Math.max(0, p.ears) * (0.65 + 0.35 * Math.sin(t * 5))));
 
     this.set("face", "transform", `translate(${f(p.gazeX)} ${f(p.gazeY)})`);
@@ -193,42 +228,41 @@ export class Rig {
     }));
     this.set("cheeks", "opacity", f(Math.max(0, p.cheeks * 0.55)));
 
+    // his hands float where the hands of short arms would be, so every gesture of the faces still reads
     const tap = this.sway * Math.max(0, Math.sin((t * 4 * Math.PI) / SWAY_S)) * 7, talk = v * 9;
     const wait = i.asleep ? 0 : breath * 0.8;
     const giggle = laugh * 40;
-    for (const [side, a, e] of [["L", p.armL, p.elbowL], ["R", p.armR, p.elbowR]] as const) {
-      this.set("arm" + side, "transform", `rotate(${f(a + wait + giggle + (side === "R" ? talk + tap : 0))})`);
-      this.set("elbow" + side, "transform", `translate(0 ${ARM.upper}) rotate(${f(-e - (side === "R" ? talk : 0))})`);
+    const rad = Math.PI / 180;
+    for (const [side, a, e, m] of [["L", p.armL + wait + giggle, p.elbowL, -1], ["R", p.armR + wait + giggle + talk + tap, p.elbowR + talk, 1]] as const) {
+      const b = a - e;
+      const x = m * (SHOULDER.x + ARM.upper * Math.sin(a * rad) + (ARM.fore + 8) * Math.sin(b * rad));
+      const drift = this.still ? 0 : Math.sin(t * 2.1 + (m > 0 ? 1.7 : 0)) * 2.5;
+      const yy = SHOULDER.y + ARM.upper * Math.cos(a * rad) + (ARM.fore + 8) * Math.cos(b * rad) + drift;
+      this.set("hand" + side, "transform", `translate(${f(x)} ${f(yy)}) rotate(${f(-m * b)})${m > 0 ? " scale(-1 1)" : ""}`);
     }
 
-    if (t > this.nextSwing) { this.swingAt = t; this.nextSwing = t + between(9, 22); }
-    const since = t - this.swingAt;
-    const swing = !this.still && since < 5 && !i.asleep ? Math.sin(since * 3.4) * 9 * Math.sin((since / 5) * Math.PI) : 0;
-    // his feet: a little shuffle now and then, and tapping along to music
-    const lift = (n: number) => Math.max(0, n);
-    this.set("legL", "transform", `translate(-28 ${f(-46 - lift(swing) * 0.5 - tap * 0.5)}) rotate(${f(swing * 0.4)} 0 44)`);
-    this.set("legR", "transform", `translate(28 ${f(-46 - lift(-swing) * 0.5)}) rotate(${f(swing * 0.4)} 0 44)`);
+    // the end of his scarf swings behind his movements
+    this.set("tail", "transform", `translate(30 -152) rotate(${f(this.tail.a)})`);
 
-    const phones = Math.max(0, Math.min(1.05, p.headphones));
     this.set("headphones", "opacity", phones > 0.02 ? 1 : 0);
-    this.set("headphones", "transform", `translate(0 ${f((1 - phones) * -220)})`);
+    this.set("headphones", "transform", `translate(0 ${f((1 - phones) * -240)})`);
 
     for (let n = 0; n < 3; n++) {
       const on = ((t * 2.5) % 4) > n + 0.5 || this.still;
       this.set(`dot${n}`, "r", f(Math.max(0, p.dots) * (on ? 6 : 2.5)));
       const z = this.still ? 0.3 + n * 0.25 : (t / 3.6 + n / 3) % 1;
       this.set(`z${n}`, "opacity", f(Math.max(0, p.zzz) * Math.sin(z * Math.PI)));
-      this.set(`z${n}`, "transform", `translate(${f(166 + z * 56 + Math.sin(z * 7) * 6)} ${f(-372 - z * 80)}) scale(${f(0.8 + z * 0.8)})`);
+      this.set(`z${n}`, "transform", `translate(${f(196 + z * 56 + Math.sin(z * 7) * 6)} ${f(-400 - z * 80)}) scale(${f(0.8 + z * 0.8)})`);
       const m = this.still ? 0.35 + n * 0.2 : (t / 4.2 + n / 3) % 1, left = n === 1;
       this.set(`note${n}`, "opacity", f(this.sway * Math.sin(m * Math.PI) * 0.95));
       this.set(`note${n}`, "transform",
-        `translate(${f((left ? -1 : 1) * (200 + n * 8 + m * 18) + Math.sin(m * 8 + n) * 9)} ${f(-300 - m * 150)}) rotate(${f(Math.sin(m * 6) * 12)})`);
+        `translate(${f((left ? -1 : 1) * (236 + n * 8 + m * 18) + Math.sin(m * 8 + n) * 9)} ${f(-330 - m * 150)}) rotate(${f(Math.sin(m * 6) * 12)})`);
     }
     const drip = this.still ? 0.4 : (t / 2.4) % 1;
     this.set("sweat", "opacity", f(Math.max(0, p.sweat) * Math.sin(drip * Math.PI)));
-    this.set("sweat", "transform", `translate(128 ${f(-392 + drip * 50)})`);
+    this.set("sweat", "transform", `translate(150 ${f(-424 + drip * 50)})`);
     this.set("question", "opacity", f(Math.max(0, p.question)));
-    this.set("question", "transform", `translate(160 -420) rotate(${f(8 + Math.sin(t * 2.4) * 7)}) scale(${f(Math.max(0, p.question))})`);
+    this.set("question", "transform", `translate(200 -452) rotate(${f(8 + Math.sin(t * 2.4) * 7)}) scale(${f(Math.max(0, p.question))})`);
     if (this.still) this.sway = i.music ? 1 : 0;
   }
 }

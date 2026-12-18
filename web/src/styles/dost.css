@@ -1,74 +1,82 @@
-/* Dost himself: ceramic shell, a smoked glass screen, and a face made of light. */
+/*
+ * Dost himself: a porcelain shell, a visor of dark glass with a face made of light, and a red
+ * knitted scarf, which is the one colour that is always his.
+ */
+:root {
+  --shell-hi: #ffffff; --shell: #eff1f6; --shell-lo: #bfc5d6; --shell-line: rgb(36 48 84 / .18);
+  --visor-hi: #26325c; --visor: #0b1024; --visor-lo: #04060e;
+  --scarf: #ee4a33; --scarf-lo: #b52e1d; --scarf-hi: #ff7a5c; --scarf-stripe: #ffe7da;
+  --glow: #a2ecff;                                    /* the light of his face */
+}
+
 .figure-svg { display: block; overflow: visible; user-select: none; }
 .dost path, .dost rect, .dost circle, .dost ellipse { transition: fill .8s, stroke .8s; }
 
-.dock-pool { pointer-events: none; }
-.dock-side { fill: color-mix(in oklab, var(--dock) 80%, var(--visor) 20%); opacity: .55; }
-.dock { stroke: var(--edge); stroke-width: 1.5; }
-.dock-rim { fill: none; stroke: var(--glow); stroke-width: 2; opacity: .5; }
-.dost-shadow { fill: rgb(20 16 70 / .22); filter: blur(4px); }
+.mirror { pointer-events: none; opacity: var(--mirror, .55); }
+.dost-shadow { fill: rgb(12 20 48 / .3); filter: blur(7px); transform-origin: 0 0; transform-box: view-box; }
+.hover-glow { opacity: .8; }
 
-.shell { fill: url(#d-shell); stroke: var(--shell-line); stroke-width: 1.5; }
-.shell-shade { fill: var(--shell-lo); opacity: .55; }
-.rim { fill: none; stroke: var(--rim); stroke-width: 5; stroke-linecap: round; opacity: .7; transition: stroke 2s; }
-.shine { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; }
-.visor { fill: url(#d-visor); }
-.visor-shine { fill: none; stroke: #fff; stroke-width: 8; stroke-linecap: round; opacity: .14; }
+.shell { stroke: var(--shell-line); stroke-width: 1.5; }
+.shell-shade { fill: var(--shell-lo); opacity: .42; }
+.shell-shine { fill: none; stroke: #fff; stroke-width: 11; stroke-linecap: round; opacity: .95; }
+.visor { stroke: rgb(4 6 14 / .5); stroke-width: 2; }
+.face-icon .visor { fill: var(--visor); }
+.visor-rim { fill: none; stroke: rgb(255 255 255 / .2); stroke-width: 3; stroke-linecap: round; }
 
-.pod { fill: url(#d-shell); stroke: var(--shell-line); stroke-width: 1.5; }
-.pod-ring { fill: var(--iris); }
-.pod-light { fill: var(--glow); }
+.fin { stroke: var(--shell-line); stroke-width: 1.5; }
+.fin-edge { fill: none; stroke: var(--scarf); stroke-width: 8; stroke-linecap: round; }
+.fin-light { fill: none; stroke: var(--glow); stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--glow)); }
 
-.cap { fill: url(#d-cap); }
-.cap-shine { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; opacity: .35; }
-.curl { fill: none; stroke: var(--iris); stroke-width: 16; stroke-linecap: round; }
-.glow .glint { fill: #fff; filter: none; }
-.tip { fill: var(--glow); opacity: .9; }
-.tip-glow { fill: var(--glow); opacity: .18; }
-.dost[data-lit=true] .tip, .dost[data-lit=true] .tip-glow { fill: var(--led); }
-.dost[data-lit=true] .tip-glow { opacity: .4; }
-
-.torso { fill: url(#d-shell); stroke: var(--shell-line); stroke-width: 1.5; }
+.torso { stroke: var(--shell-line); stroke-width: 1.5; }
 .torso-shade { fill: var(--shell-lo); opacity: .5; }
-.neck { fill: var(--shell-line); opacity: .6; }
-.bib { fill: var(--iris); }
-.chest { fill: color-mix(in oklab, var(--iris) 50%, white); }
-.chest-glow { fill: transparent; }
-.dost[data-lit=true] .chest { fill: var(--led); }
-.dost[data-lit=true] .chest-glow { fill: var(--led); opacity: .35; }
+.core-ring { fill: var(--visor); }
+.core { fill: color-mix(in oklab, var(--glow) 55%, var(--visor)); }
+.core-glow { fill: transparent; }
+.dost[data-lit=true] .core { fill: var(--led); }
+.dost[data-lit=true] .core-glow { fill: var(--led); opacity: .32; }
 
-.arm-edge { fill: none; stroke: var(--shell-line); stroke-width: 23; stroke-linecap: round; }
-.arm { fill: none; stroke: var(--shell); stroke-width: 19; stroke-linecap: round; }
-.hand { fill: url(#d-shell); stroke: var(--shell-line); stroke-width: 1.5; }
-.leg { stroke: var(--shell-line); stroke-width: 20; stroke-linecap: round; }
-.foot { fill: var(--iris); }
+.scarf { fill: var(--scarf); stroke: var(--scarf-lo); stroke-width: 1.5; stroke-linejoin: round; }
+.knit { fill: none; stroke: var(--scarf-lo); stroke-width: 1.6; }
+.scarf-fold { fill: none; stroke: var(--scarf-lo); stroke-width: 3; stroke-linecap: round; opacity: .55; }
+.scarf-stripe { fill: none; stroke: var(--scarf-stripe); stroke-width: 6; }
+.fringe { fill: none; stroke: var(--scarf); stroke-width: 4; stroke-linecap: round; }
+.knot { fill: var(--scarf-hi); stroke: var(--scarf-lo); stroke-width: 1.5; }
 
-.band { fill: none; stroke: var(--iris-deep); stroke-width: 18; stroke-linecap: round; }
-.band-inner { fill: none; stroke: var(--iris); stroke-width: 6; stroke-linecap: round; opacity: .7; }
-.cup { fill: var(--iris); stroke: var(--iris-deep); stroke-width: 3; }
-.cup-light { fill: var(--glow); opacity: .8; }
+.hand { fill: var(--shell); stroke: var(--shell-line); stroke-width: 1.5; }
+.hand-shine { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; }
+
+.band { fill: none; stroke: #1c2232; stroke-width: 16; stroke-linecap: round; }
+.band-pad { fill: none; stroke: var(--scarf); stroke-width: 9; stroke-linecap: round; }
+.cup { fill: #222a3e; stroke: #0d121f; stroke-width: 3; }
+.cup-light { fill: var(--glow); opacity: .85; }
 
 /* the face is light on dark glass; its colour follows the mood a little */
 .glow { fill: var(--face, var(--glow)); filter: drop-shadow(0 0 5px var(--face, var(--glow))); transition: fill .8s; }
+.glow .glint { fill: #fff; filter: none; }
 .glow .pupil { fill: var(--visor); filter: none; }
 .glow .line { fill: none; stroke: var(--face, var(--glow)); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
 .glow .brow { stroke-width: 6; }
 .mouth { stroke: var(--face, var(--glow)); stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
-[data-part=cheeks] { fill: #ff8fb6; filter: blur(3px); }
-[data-face=love] { --face: #ffa3cf; }
+[data-part=cheeks] { fill: #ff8fa3; filter: blur(3px); }
+[data-face=love] { --face: #ffaccb; }
 [data-face=angry] { --face: #ff8a7a; }
-[data-face=sad] { --face: #9ab8ff; }
+[data-face=sad] { --face: #9fb6ff; }
 [data-face=hot] { --face: #ffc27a; }
-[data-face=music] { --face: #c8b4ff; }
-[data-face=sleepy] { --face: #6fa6c4; }
-[data-face=offline] { --face: #6a7396; }
-[data-face=happy], .figure[data-face=laugh] { --face: #a8ffd9; }
+[data-face=music] { --face: #d6c4ff; }
+[data-face=sleepy] { --face: #78a9c6; }
+[data-face=offline] { --face: #69728f; }
+[data-face=happy], [data-face=laugh] { --face: #b4ffe0; }
 
-.zzz { font: 600 36px var(--display); fill: var(--ink); }
-.question { font: 700 60px var(--display); fill: var(--accent); }
-.note { fill: var(--glow); stroke: var(--glow); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
-.app:not([data-tone=deep]) .note { fill: var(--iris); stroke: var(--iris); }
+.zzz { font: 600 40px var(--voice, serif); fill: var(--ink); }
+.question { font: 600 64px var(--voice, serif); fill: var(--scarf); }
+.note { fill: var(--ink); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
 .sweat { fill: #7cc8ef; }
 
 .pet { fill: transparent; cursor: pointer; outline: none; }
 .pet:focus-visible { stroke: var(--focus); stroke-width: 4; stroke-dasharray: 10 8; }
+
+/* the drawing board at /?gallery */
+.gallery { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px; min-height: 100vh; background: linear-gradient(#cfdcec, #eef0f4 60%, #dfe3ea); --ink: #101828; }
+.gallery[data-tone=deep] { background: linear-gradient(#0b1230, #1d2550 60%, #10162e); --ink: #eef2ff; }
+.gallery .g-fig { margin: 0; text-align: center; font: 600 13px system-ui; color: var(--ink); }
+.seam { fill: none; stroke: var(--shell-line); stroke-width: 1.5; opacity: .7; }
