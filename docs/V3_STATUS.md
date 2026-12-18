@@ -10,6 +10,7 @@ code. The other `V3_*.md` files are the plan it started from; where they differ,
 |---|---|---|
 | One state for both bodies, live events, timers, settings | Built | Automatic tests, simulated Dost |
 | React interface: Dost in his world, the dock and panes (redesigned again 2026-12-18) | Built | Automatic tests in Edge, screenshots |
+| Remembering about you, stickers, breaks, focus companion, games, dancing (2026-12-18) | Built | Automatic tests, simulated Dost, screenshots. **Dancing never heard real music** |
 | Dost's own voice (Kitten TTS, changed to a robot boy) | Built | Measured. **Nobody has judged the sound yet** |
 | Firmware 3.0.0: headphones, 4 new faces, talking mouth | Built, compiles | Drawn on the computer. **Never on a board** |
 | Own window | Built | Opened, used and closed with the simulated Dost |
@@ -28,6 +29,29 @@ More: [day](images/v3-home.jpg), [music](images/v3-music.jpg), [the room](images
 [the same faces on the small screen, drawn by the firmware code](images/v3-oled.png).
 The screenshots show simulated states from the tests, not the real Dost; the song and its cover
 are made up.
+
+## Added on 2026-12-18
+
+- **Remembering about you.** "My name is…", "my favourite song is…", "I love…", dates and
+  birthdays, said or typed. Kept only in the local database; Memory, About you lists everything
+  and forgets any of it. He greets you by name, wishes a happy birthday once, and plays "my
+  favourite song".
+- **Stickers above his head**: the song, a day coming up (a month ahead, a birthday a week), and
+  rain or snow outside. The program looks at the weather every 10 minutes and says when rain,
+  snow or a storm starts.
+- **Breaks.** After 90 minutes at the laptop without a 5-minute break (from whether a key or the
+  mouse was used, nothing more) he suggests a stretch, and does one, or water. Between 01:00 and
+  05:00 with the light on, bed, once a night. Silent in quiet hours, never during focus.
+- **Focus companion.** Sessions are kept; at the end he says today's and this week's minutes; the
+  Focus pane shows the last 7 days. He wears glasses while you focus and nods off once in long
+  sessions.
+- **Games.** Reaction and rock, paper, scissors, with the touch pad (1, 2 or 3 taps), the Play pane
+  or voice. During a game the pad plays instead of listening. No firmware change: the desk gets
+  ordinary face, text and buzz messages, every line within its 21 characters.
+- **Dancing to the beat.** While a song plays the program hears the laptop's own sound (Windows
+  loopback, SoundCard, in memory only) and finds the tempo and phase; his sway then nods on each
+  beat. Without a clear beat he keeps the old slow sway. Tested only on made-up click tracks; the
+  loopback was checked to record on this laptop with nothing playing (it then reports no beat).
 
 ## The interface
 
@@ -138,9 +162,9 @@ takes about 4 s if it isn't there yet. Samples to listen to: `D:\antigravity\Dos
 
 | Kind | Result |
 |---|---|
-| Python (`python -m pytest`) | 572 passed |
+| Python (`python -m pytest`) | 679 passed |
 | Interface units (`npm test`) | 14 passed |
-| Interface with the real program and the simulated Dost, in Edge (`npm run e2e`) | 27 passed, including nothing cut off or overlapping at six window sizes (1920 x 1080 to 420 x 800) and no pane over Dost or the dock |
+| Interface with the real program and the simulated Dost, in Edge (`npm run e2e`) | 30 passed, including nothing cut off or overlapping at six window sizes (1920 x 1080 to 420 x 800) and no pane over Dost or the dock |
 | Firmware | Compiles: 28 % of flash, 6 % of memory |
 | Firmware drawing on the computer (`firmware/preview`) | Looked at: all 16 faces. Found and fixed a headband that wrapped round the screen |
 | **Physical Dost with V3** | **Not tested at all** |
@@ -151,7 +175,8 @@ Dost with the old firmware. It only showed correctly that nobody was plugged in.
 No test played a sound, used a microphone or talked to a real Spotify account. The Spotify tests
 use a fake Spotify.
 
-Cost: the page uses about 10 to 12 % of one core while he rests, by day and by night and with a
+Cost (2026-12-18, after the new features): about 8.5 % of one core while he rests at 1280 x 800.
+One beat estimate takes about 7 ms, every 2 s while a song plays. Earlier measurement: the page used about 10 to 12 % of one core while he rests, by day and by night and with a
 pane open, and about 3.5 MB of script memory (the previous interface: about 9 %). Measured
 in Edge at 1280 x 800 with the simulated Dost; not measured while a song plays. The program
 uses 2 % of one core and about 715 MB, nearly all of it the AI models.
@@ -173,6 +198,9 @@ After uploading firmware 3.0.0 (this needs Hadi's go-ahead; the backup of the ol
 8. Leave him alone for 30 minutes. Do the glances and smug looks feel right, or too many?
 9. With the old firmware (before uploading): steps 2 and 4 show the older faces.
 10. The laptop's microphone, chosen in Settings.
+11. Play rock, paper, scissors with the pad: 1, 2 and 3 taps give rock, paper and scissors.
+12. The reaction game: "NOW!" and the buzz come together, and a pad tap stops the clock.
+13. Play a song with a clear beat: in the window he nods on the beat. Try a quiet song too.
 
 ## Known problems
 
