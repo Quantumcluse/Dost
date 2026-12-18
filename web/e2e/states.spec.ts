@@ -116,6 +116,26 @@ test("the song is a sticker above him with its cover, and its colours tint his w
   await expect(page.locator(".now-playing")).toHaveCount(0);
 });
 
+test("a day coming up and rain outside take turns above him", async ({ page }) => {
+  const day = new Date(Date.now() + 3 * 86400_000), iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  const soon = { id: 1, label: "maths exam", day: iso, days: 3, yearly: false, kind: "event" as const };
+  const rain = { place: "Islamabad", temp: 13.6, code: 63, desc: "Rain", time: "x", cached: false, age_min: 0 };
+  await page.clock.install();
+  await openWith(page, { soon });
+  const exam = page.getByRole("button", { name: "Maths exam: in 3 days. Open Memory" });
+  await expect(exam).toContainText(String(day.getDate()));
+  await exam.click();
+  await expect(page.getByRole("radio", { name: "About you" })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await show(page, { soon, outside: rain });
+  await expect(exam).toBeVisible();
+  await page.clock.runFor(9500);
+  await expect(page.getByRole("button", { name: "Raining in Islamabad, 14°. Open Room" })).toBeVisible();
+  await show(page, { ...playing, soon, outside: rain });                // a song comes first
+  await expect(page.locator(".sticker")).toHaveCount(1);
+  await expect(page.locator(".now-playing")).toBeVisible();
+});
+
 test("the glass bends the light at its rim in Edge", async ({ page }) => {
   await openWith(page, {}, "#memory");
   await expect.poll(() => page.locator(".pane").evaluate((e) => getComputedStyle(e).backdropFilter)).toMatch(/url\("#liquid-\d+"\)/);
@@ -144,10 +164,10 @@ for (const [width, height] of [[1920, 1080], [1280, 800], [1024, 640], [900, 700
     expect(apart(bubble, face), "the bubble keeps clear of his face").toBe(true);
     expect(apart(dock, head), "the dock keeps clear of his head").toBe(true);
     expect(apart(system, head) && apart(brand, head), "the top keeps clear of his head").toBe(true);
-    const sticker = page.locator(".now-playing");                     // the song, when there is room for it
+    const sticker = page.locator(".sticker");                         // the song, when there is room for it
     if (await sticker.isVisible()) {
       const s = (await sticker.boundingBox())!;
-      inside(s, width, height, ".now-playing");
+      inside(s, width, height, ".sticker");
       expect(apart(s, bubble) && apart(s, brand) && apart(s, system) && apart(s, face), "the song keeps clear of his words, the top and his face").toBe(true);
     } else expect(width, "the song only gives way on small windows").toBeLessThanOrEqual(860);
   });

@@ -26,9 +26,14 @@ function dayTitle(d: Date) {
   return days === 0 ? "Today" : days === 1 ? "Yesterday" : d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
 }
 
+type View = "diary" | "said" | "numbers" | "you";
+let next: View | null = null;
+/** The next time Memory opens, it opens on About you (from a date's sticker). */
+export const showAboutYouNext = () => { next = "you"; };
+
 /** What happened: his diary, every conversation, and the numbers. */
 export function Memory({ onSay }: { onSay: (text: string) => void }) {
-  const [view, setView] = useState<"diary" | "said" | "numbers" | "you">("diary");
+  const [view, setView] = useState<View>(() => { const v = next ?? "diary"; next = null; return v; });
   return (
     <>
       <Choice label="Show" value={view} onChange={setView} options={[["diary", "Diary"], ["said", "Talks"], ["numbers", "Numbers"], ["you", "About you"]]} />

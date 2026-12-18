@@ -137,3 +137,20 @@ def test_the_day_itself_is_wished_once(core, monkeypatch):  # noqa: F811
     core._days_checked = 0
     core._check_days()
     assert core.last_decision.rule != "happy_birthday"
+
+
+def test_rain_starting_is_said_once(core, monkeypatch):  # noqa: F811
+    from app import weather
+    looks = iter([{"temp": 20.0, "code": 3, "desc": "Overcast", "time": "t", "cached": False, "age_min": 0},
+                  {"temp": 16.0, "code": 63, "desc": "Rain", "time": "t", "cached": False, "age_min": 0},
+                  {"temp": 15.0, "code": 65, "desc": "Heavy rain", "time": "t", "cached": False, "age_min": 0}])
+    monkeypatch.setattr(weather, "get_weather", lambda: next(looks))
+    rules = []
+    for _ in range(3):
+        core._outside_at = -1e9
+        core._watch_weather()
+        rules.append(core.last_decision.rule)
+    assert core.state()["outside"]["code"] == 65
+    assert rules.count("rain_started") >= 1 and rules[0] != "rain_started"
+    said = [r for r in core.db.recent_interactions(10) if r["rule"] == "rain_started"]
+    assert len(said) == 1

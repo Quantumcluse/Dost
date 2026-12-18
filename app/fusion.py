@@ -357,6 +357,20 @@ def petted(cfg: dict) -> Decision:
                     reason="someone petted Dost")
 
 
+def weather_turned(weather: dict, cfg: dict) -> Decision:
+    """Rain, snow or a storm has just started outside."""
+    code, temp = weather["code"], weather.get("temp")
+    if code >= 95:
+        text, say, face, kind = "Thunderstorm!", "There's a thunderstorm outside now.", "curious", "storm"
+    elif 71 <= code <= 77 or code in (85, 86):
+        text, say, face, kind = "Snow outside!", "It's snowing outside!", "happy", "snow"
+    else:
+        text, say, face, kind = "Rain outside", "It just started raining outside.", "curious", "rain"
+    return Decision(face=face, text=text, say=say, buzz="short", led=_led(cfg, "off"), rule=f"{kind}_started",
+                    reason=f"outside is now {weather.get('desc', '').lower()}"
+                           + (f", {temp:.0f}°C" if temp is not None else ""))
+
+
 def welcome_back(away_min: float, cfg: dict) -> Decision:
     return Decision(face="happy", text="You're back!", buzz="none", led=_led(cfg, "green"),
                     say="Oh, you're back!", rule="welcome_back",

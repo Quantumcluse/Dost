@@ -26,6 +26,7 @@ weather:
   latitude: 33.68
   longitude: 73.05
   inside_outside_diff_c: 5     # mention inside vs outside if they differ by more than this
+  watch_min: 10                # look at the weather this often, to notice when rain starts
 
 idle:
   rest_face: neutral           # face when nothing is going on: neutral, or happy (green light)

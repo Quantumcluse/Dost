@@ -36,6 +36,7 @@ log = logging.getLogger("dost")
 OLD_FIRMWARE_FACE = {"thinking": "neutral", "curious": "neutral", "smug": "happy", "love": "happy"}
 AUDIO_LATE_S = 4        # a recording may arrive this long after it should have ended
 QUICK_S = 0.25          # work faster than this shows no thinking face
+FIRST_WEATHER_S = 45    # the first look at the weather, after the start
 
 # how a line is spoken (app/voice): by rule, else by face
 STYLES = {
@@ -47,6 +48,11 @@ STYLES = {
 }
 NAMED = ("greeting", "welcome_back", "happy_birthday", "remember_name")   # lines that can use your name
 _FAVOURITE_SONG = re.compile(r"\bmy fav(?:ou?rite|e) (?:song|track)\b", re.I)
+
+
+def wet(code: int) -> bool:
+    """Drizzle, rain, snow, showers or a storm (WMO codes)."""
+    return code >= 51
 
 
 def load_config(path: str | Path = APP_DIR / "config.yaml") -> dict:
@@ -129,6 +135,8 @@ class Core:
 
         self.memory = memory.Memory(self.db)
         self._days_checked = 0.0
+        self.outside: dict | None = None    # the weather, looked at every few minutes
+        self._outside_at = time.monotonic() - cfg["weather"]["watch_min"] * 60 + FIRST_WEATHER_S
 
         self.jokes = jokes.JokeBook(jokes.load(APP_DIR / "jokes.yaml"))
         self.pending_joke: dict | None = None      # told, waiting for "what?" or "why?"
@@ -981,12 +989,37 @@ class Core:
                 log.exception("tick failed")
 
     def _music_loop(self):
-        """On its own thread: Spotify can take seconds to answer."""
+        """On its own thread: Spotify and the weather can take seconds to answer."""
         while not self._stop.wait(0.25):
             try:
                 self._check_music()
+                self._watch_weather()
             except Exception:  # noqa: BLE001
-                log.exception("music check failed")
+                log.exception("music or weather check failed")
+
+    def _watch_weather(self):
+        """Every few minutes. When rain, snow or a storm starts, Dost says so."""
+        now = time.monotonic()
+        if now - self._outside_at < self.cfg["weather"]["watch_min"] * 60:
+            return
+        self._outside_at = now
+        try:
+            w = {**weather.get_weather(), "place": weather.PLACE}
+        except Exception as e:  # noqa: BLE001 - no internet: try again next time
+            log.info("weather not checked: %s", e)
+            return
+        was, self.outside = self.outside, w
+        self._publish()
+        if was is None or wet(was["code"]) or not wet(w["code"]) or w.get("cached"):
+            return
+        p = self.cfg["presence"]
+        idle_s = self.presence.idle()
+        quiet = presence.in_quiet_hours(dt.datetime.now().hour, p["quiet_from"], p["quiet_to"])
+        with self._lock:
+            busy = self.companion.current().layer > Layer.MUSIC or self.speech
+        if not busy:
+            self._own_words(fusion.weather_turned(w, self.cfg), 8,
+                            aloud=not quiet and idle_s is not None and idle_s < 300)
 
     # ----- settings -----
 
@@ -1053,4 +1086,5 @@ class Core:
                 "problems": [{"code": k, "message": v} for k, v in sorted(self.problems.items())],
                 "voice_on": self.cfg["speak"]["enabled"],
                 "soon": self.memory.soon(),
+                "outside": self.outside,
             }

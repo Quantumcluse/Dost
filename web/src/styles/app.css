@@ -89,12 +89,12 @@ code { font: 13px ui-monospace, Consolas, monospace; background: var(--fill-2); 
 .pet { pointer-events: all; }
 
 /* the song he listens to: a sticker above his head, no wider than his head so his words keep their place */
-.now-playing { position: absolute; z-index: 2; left: var(--cx); top: calc(var(--floor) - var(--u) * 515 - 10px); translate: -50% -100%;
+.sticker { position: absolute; z-index: 2; left: var(--cx); top: calc(var(--floor) - var(--u) * 515 - 10px); translate: -50% -100%;
   display: flex; align-items: center; gap: 11px; max-width: min(340px, calc(var(--u) * 336 - 16px)); padding: 7px 14px 7px 7px;
   border: 0; border-radius: 18px; text-align: left; cursor: pointer;
   transition: left .9s var(--ease), opacity .4s, scale .25s var(--spring); animation: sticker-in .6s var(--spring) both; }
-.now-playing:hover { scale: 1.03; }
-.now-playing:active { scale: .98; }
+.sticker:hover { scale: 1.03; }
+.sticker:active { scale: .98; }
 .np-art { flex: none; width: 44px; height: 44px; border-radius: 11px; object-fit: cover; box-shadow: 0 2px 8px rgb(0 0 0 / .18); }
 .np-blank { display: grid; place-items: center; background: var(--fill-2); }
 .np-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
@@ -108,12 +108,20 @@ code { font: 13px ui-monospace, Consolas, monospace; background: var(--fill-2); 
 .np-bars i:nth-child(3) { animation-duration: 1.3s; animation-delay: -.9s; }
 @keyframes np-bar { from { scale: 1 .3; } to { scale: 1 1; } }
 @keyframes sticker-in { from { opacity: 0; translate: -50% -80%; scale: .9; } }
-.app[data-pane=music] .now-playing { opacity: 0; pointer-events: none; }   /* Music is open: it says the same */
+.app[data-pane=music] .now-playing { opacity: 0; pointer-events: none; }
+.app[data-pane=memory] .sticker[data-sticker=soon], .app[data-pane=room] .sticker[data-sticker^=weather] { opacity: 0; pointer-events: none; }
+.sticker .cal { font-size: 19px; }
+.np-weather { display: grid; place-items: center; background: linear-gradient(160deg, #6f9fd9, #3d5f9e); color: #fff; }
+.np-weather .icon { width: 24px; height: 24px; }
+.sticker[data-sticker="weather snow"] .np-weather { background: linear-gradient(160deg, #cfe2f6, #8fb2dc); color: #22406e; }
+.sticker[data-sticker="weather storm"] .np-weather { background: linear-gradient(160deg, #5a5f86, #2b2f52); }
+.np-heart { flex: none; color: var(--signal); }
+.np-heart .icon { width: 17px; height: 17px; fill: currentColor; }   /* Music is open: it says the same */
 
 /* his words, in his own voice, beside his head; on the other side when a pane is there */
-.bubble-space { position: absolute; z-index: 3; left: calc(var(--cx) + var(--u) * 168); bottom: calc(100% - var(--floor) + var(--u) * 418);
-  width: min(380px, calc(100% - var(--cx) - var(--u) * 168 - 20px)); display: flex; transition: left .9s var(--ease); pointer-events: none; }
-.app[data-side=right] .bubble-space { left: auto; right: calc(100% - var(--cx) + var(--u) * 168); width: min(380px, calc(var(--cx) - var(--u) * 168 - 20px)); justify-content: flex-end; }
+.bubble-space { position: absolute; z-index: 3; left: calc(var(--cx) + var(--u) * 178); bottom: calc(100% - var(--floor) + var(--u) * 418);
+  width: min(380px, calc(100% - var(--cx) - var(--u) * 178 - 20px)); display: flex; transition: left .9s var(--ease); pointer-events: none; }
+.app[data-side=right] .bubble-space { left: auto; right: calc(100% - var(--cx) + var(--u) * 178); width: min(380px, calc(var(--cx) - var(--u) * 178 - 20px)); justify-content: flex-end; }
 .bubble { pointer-events: auto; padding: 14px 20px 15px; border-radius: 26px 26px 26px 8px; max-width: 100%;
   font: 400 20px/1.35 var(--ui); letter-spacing: -.017em; text-wrap: pretty; overflow-wrap: anywhere;
   animation: say .55s var(--spring) both; transform-origin: 0 100%; }
@@ -377,8 +385,8 @@ small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2); 
   .app { --fig-h: clamp(240px, 46vh, 480px); --floor: calc(196px + var(--u) * 480); --pane-w: auto; --cx: 50% !important; --dock-h: 60px; }
   .app[data-pane] { --fig-h: clamp(150px, 26vh, 240px); --floor: calc(70px + var(--u) * 480); }
   .app[data-pane] .bubble-space { display: none; }
-  .app[data-pane] .now-playing, .stage:has(.bubble) .now-playing { display: none; }
-  .now-playing { max-width: min(340px, calc(100% - 32px)); }   /* no room above him: the dock shows the song */
+  .app[data-pane] .sticker, .stage:has(.bubble) .sticker { display: none; }
+  .sticker { max-width: min(340px, calc(100% - 32px)); }   /* no room above him: the dock shows the song */
   .top { padding: 14px 14px; flex-wrap: wrap; gap: 10px; }
   .sys span { display: none; }
   .sys { padding: 0 11px; }

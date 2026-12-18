@@ -1046,6 +1046,7 @@ export interface components {
             /** Voice On */
             voice_on: boolean;
             soon: components["schemas"]["Soon"] | null;
+            outside: components["schemas"]["Weather"] | null;
         };
         /** TextIn */
         TextIn: {

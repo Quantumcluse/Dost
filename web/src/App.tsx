@@ -4,7 +4,7 @@ import { attend } from "./avatar/attention";
 import { Dost, reducedMotion, VIEW } from "./avatar/Dost";
 import { Device } from "./features/Device";
 import { Help } from "./features/Help";
-import { Memory } from "./features/Memory";
+import { Memory, showAboutYouNext } from "./features/Memory";
 import { Music } from "./features/Music";
 import { Room } from "./features/Room";
 import { Settings } from "./features/Settings";
@@ -14,7 +14,7 @@ import { useLive } from "./live/store";
 import { useSky, World } from "./scene/World";
 import { useCover } from "./ui/cover";
 import { Dock } from "./ui/Dock";
-import { NowPlaying } from "./ui/NowPlaying";
+import { Stickers } from "./ui/Stickers";
 import { statusLine } from "./ui/format";
 import { useAction, useLoad, useTick } from "./ui/hooks";
 import { useLiquid, usePointerLight } from "./ui/liquid";
@@ -39,8 +39,10 @@ export function App() {
   const [pane, setPane] = useState<PaneId | null>(fromHash);
   const quarter = useTick(true, 15 * 60_000);
   const place = useLive((l) => l.settings?.["weather.place"]);
-  const weather = useLoad<Weather>("/weather", `${quarter}${place ?? ""}`);
-  const sky = useSky(weather.data);
+  const loaded = useLoad<Weather>("/weather", `${quarter}${place ?? ""}`);
+  const outside = useLive((l) => (l.link === "on" ? l.state?.outside ?? null : null));
+  const weather = outside ?? loaded.data;           // the program looks every few minutes; the page as a start
+  const sky = useSky(weather);
   const { run, error, setError, busy } = useAction();
   const lost = useLive((l) => l.link === "lost");
   const face = useLive((l) => (l.link === "lost" ? "offline" : l.state?.face ?? "neutral"));
@@ -100,7 +102,7 @@ export function App() {
             <Dost onPet={() => run(() => post("/device/pet"))} />
           </svg>
         </div>
-        <NowPlaying onOpen={() => open("music")} />
+        <Stickers weather={weather} onOpen={(p) => { if (p === "memory") showAboutYouNext(); open(p); }} />
         <Bubble error={error} />
         <Dock open={pane} onOpen={open} busy={busy} onSay={tell} run={run} />
       </main>
@@ -108,7 +110,7 @@ export function App() {
       {pane && (
         <Pane id={pane} onClose={() => open(null)}>
           {lost && pane !== "help" && <p className="quiet">The Dost program isn't running, so there is nothing live to show. This comes back by itself when you start it again.</p>}
-          {!lost && pane === "room" && <Room weather={weather.data} weatherError={weather.error} />}
+          {!lost && pane === "room" && <Room weather={weather} weatherError={weather ? null : loaded.error} />}
           {!lost && pane === "music" && <Music onSettings={() => open("settings")} />}
           {!lost && pane === "time" && <Time />}
           {!lost && pane === "memory" && <Memory onSay={tell} />}

@@ -95,6 +95,16 @@ class Problem(BaseModel):
     message: str
 
 
+class Weather(BaseModel):
+    place: str
+    temp: float
+    code: int
+    desc: str
+    time: str
+    cached: bool
+    age_min: float
+
+
 class State(BaseModel):
     connected: bool
     reading: dict | None
@@ -120,6 +130,7 @@ class State(BaseModel):
     problems: list[Problem]
     voice_on: bool
     soon: Soon | None
+    outside: Weather | None     # looked at every few minutes; None until the first look
 
 
 class Interaction(BaseModel):
@@ -189,16 +200,6 @@ class Analytics(BaseModel):
 class JournalDay(BaseModel):
     date: str
     lines: list[str]
-
-
-class Weather(BaseModel):
-    place: str
-    temp: float
-    code: int
-    desc: str
-    time: str
-    cached: bool
-    age_min: float
 
 
 class Track(BaseModel):

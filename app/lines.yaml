@@ -78,3 +78,8 @@ happy_birthday:
   - It's your birthday! Happy birthday!
   - Happy birthday, {name}! I hope today is a great one.
   - It's your birthday, {name}! Happy birthday!
+
+rain_started:
+  - It just started raining outside.
+  - Listen. Rain, outside.
+  - It's raining now. Good thing we're indoors.

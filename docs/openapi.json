@@ -2634,6 +2634,16 @@
         "type": "null"
        }
       ]
+     },
+     "outside": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Weather"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -2661,7 +2671,8 @@
      "sensors",
      "problems",
      "voice_on",
-     "soon"
+     "soon",
+     "outside"
     ],
     "title": "State"
    },
