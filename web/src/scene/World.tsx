@@ -33,7 +33,11 @@ export function useSky(weather: Weather | null): Sky {
 }
 
 /** A few stars, the same every time. */
-const STARS = Array.from({ length: 46 }, (_, i) => ({ x: (i * 73.7) % 100, y: (i * 41.3) % 58, s: 1 + ((i * 7) % 3) * 0.6, d: (i % 5) * 0.9 }));
+const STARS = Array.from({ length: 56 }, (_, i) => ({ x: (i * 73.7) % 100, y: (i * 41.3) % 58, s: 1 + ((i * 7) % 3) * 0.5 }));
+/** Two layers of dots: one stays, one twinkles. Two animated things instead of one per star. */
+const starLayer = (odd: boolean) => STARS.filter((_, i) => i % 2 === Number(odd))
+  .map((s) => `radial-gradient(${s.s}px ${s.s}px at ${s.x.toFixed(1)}% ${s.y.toFixed(1)}%, #fff 99%, transparent)`).join(",");
+const STAR_LAYERS = [starLayer(false), starLayer(true)];
 const MOTES = Array.from({ length: 9 }, (_, i) => ({ x: 18 + ((i * 37) % 64), d: (i * 2.3) % 14, t: 16 + ((i * 5) % 9) }));
 
 export const World = memo(function World({ sky, cover }: { sky: Sky; cover: string | null }) {
@@ -43,7 +47,7 @@ export const World = memo(function World({ sky, cover }: { sky: Sky; cover: stri
     <div className="world" aria-hidden="true" style={{ "--sx": sky.sun.x.toFixed(3), "--sy": sky.sun.y.toFixed(3) } as CSSProperties}>
       <div className="sky" />
       {night && (clear || sky.kind === "clouds") && (
-        <div className="stars">{STARS.map((s, i) => <i key={i} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.s, height: s.s, animationDelay: `${s.d}s` }} />)}</div>
+        <div className="stars">{STAR_LAYERS.map((l, i) => <i key={i} style={{ backgroundImage: l }} />)}</div>
       )}
       <div className="sun" data-moon={sky.sun.moon} data-hidden={!!cover || (!clear && sky.kind !== "clouds")} />
       {cover && <div className="album"><img src={cover} alt="" /></div>}

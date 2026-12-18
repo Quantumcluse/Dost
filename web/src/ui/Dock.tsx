@@ -1,9 +1,10 @@
-import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { attend } from "../avatar/attention";
 import { del, post, type SettingsReply } from "../live/client";
 import { useLive } from "../live/store";
 import { countdown, trusted } from "./format";
 import { type useAction, useLoad, useTick } from "./hooks";
+import { useLiquid } from "./liquid";
 import { Icon } from "./parts";
 import type { PaneId } from "./Pane";
 
@@ -17,20 +18,26 @@ type Opener = { open: PaneId | null; onOpen: (p: PaneId | null) => void };
 export function Dock({ open, onOpen, busy, onSay, run }: Opener & { busy: boolean; onSay: (t: string) => void; run: Run }) {
   return (
     <nav className="dock" aria-label="Dost's world">
-      <div className="dock-side glass">
+      <Side>
         <MusicItem open={open} onOpen={onOpen} />
         <RoomItem open={open} onOpen={onOpen} />
-      </div>
+      </Side>
       <Talk busy={busy} onSay={onSay} run={run} />
-      <div className="dock-side glass">
+      <Side>
         <MemoryItem open={open} onOpen={onOpen} />
         <TimeItem open={open} onOpen={onOpen} run={run} />
-      </div>
+      </Side>
     </nav>
   );
 }
 
-function Item({ id, open, onOpen, label, glance, children, live }: Opener & { id: PaneId; label: string; glance: string; children: React.ReactNode; live?: boolean }) {
+function Side({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLiquid(ref);
+  return <div ref={ref} className="dock-side glass">{children}</div>;
+}
+
+function Item({ id, open, onOpen, label, glance, children, live }: Opener & { id: PaneId; label: string; glance: string; children: ReactNode; live?: boolean }) {
   const on = open === id;
   return (
     <button className="item" data-opens={id} data-live={live || undefined} aria-expanded={on} aria-label={`${label}: ${glance}`} title={glance}
@@ -103,6 +110,8 @@ function Talk({ busy, onSay, run }: { busy: boolean; onSay: (t: string) => void;
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useLiquid(form, { variable: "--g-filter-clear", blur: 6, bend: 30, saturate: 1.6 });
   const activity = useLive((l) => l.state?.activity), until = useLive((l) => l.state?.listen_until);
   const plugged = useLive((l) => !!l.state?.device.connected), off = useLive((l) => l.link !== "on");
   const changed = useLive((l) => l.settings);
@@ -128,7 +137,7 @@ function Talk({ busy, onSay, run }: { busy: boolean; onSay: (t: string) => void;
   };
   const submit = (e: FormEvent) => { e.preventDefault(); send(text); };
   return (
-    <form className="talk glass clear" onSubmit={submit} data-listening={listening} data-focused={focused}>
+    <form ref={form} className="talk glass clear" onSubmit={submit} data-listening={listening} data-focused={focused}>
       {focused && !text && !off && (
         <div className="ideas" role="group" aria-label="Things to say">
           {IDEAS.map((i) => <button key={i} type="button" className="idea glass clear" onPointerDown={(e) => e.preventDefault()} onClick={() => send(i)}>{i}</button>)}

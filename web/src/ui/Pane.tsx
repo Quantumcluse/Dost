@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import { useLiquid } from "./liquid";
 import { Icon, type IconName } from "./parts";
 
 /**
@@ -20,9 +21,11 @@ export const TOP: PaneId[] = ["device", "settings", "help"];
 /** A pane of glass with one thing in it. It grows out of what opened it and fits what it holds. */
 export function Pane({ id, onClose, children }: { id: PaneId; onClose: () => void; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const glass = useRef<HTMLElement>(null);
+  useLiquid(glass, { bend: 34, blur: 22, rim: 26 });
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [id]);
   return (
-    <aside className="pane glass" data-pane={id} data-top={TOP.includes(id)} aria-labelledby="pane-title" style={{ viewTransitionName: `pane-${id}` } as CSSProperties}>
+    <aside ref={glass} className="pane glass" data-pane={id} data-top={TOP.includes(id)} aria-labelledby="pane-title" style={{ viewTransitionName: `pane-${id}` } as CSSProperties}>
       <header>
         <span className="pane-icon"><Icon name={PANES[id].icon} /></span>
         <h2 id="pane-title" ref={heading} tabIndex={-1}>{PANES[id].title}</h2>

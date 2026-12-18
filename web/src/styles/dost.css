@@ -13,7 +13,7 @@
 .dost path, .dost rect, .dost circle, .dost ellipse { transition: fill .8s, stroke .8s; }
 
 .mirror { pointer-events: none; opacity: var(--mirror, .55); }
-.dost-shadow { fill: rgb(12 20 48 / .3); filter: blur(7px); transform-origin: 0 0; transform-box: view-box; }
+.dost-shadow { transform-origin: 0 0; transform-box: view-box; }
 .hover-glow { opacity: .8; }
 
 .shell { stroke: var(--shell-line); stroke-width: 1.5; }
@@ -25,7 +25,7 @@
 
 .fin { stroke: var(--shell-line); stroke-width: 1.5; }
 .fin-edge { fill: none; stroke: var(--scarf); stroke-width: 8; stroke-linecap: round; }
-.fin-light { fill: none; stroke: var(--glow); stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--glow)); }
+.fin-light { fill: none; stroke: var(--glow); stroke-width: 8; stroke-linecap: round; }
 
 .torso { stroke: var(--shell-line); stroke-width: 1.5; }
 .torso-shade { fill: var(--shell-lo); opacity: .5; }
@@ -57,7 +57,7 @@
 .glow .line { fill: none; stroke: var(--face, var(--glow)); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
 .glow .brow { stroke-width: 6; }
 .mouth { stroke: var(--face, var(--glow)); stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
-[data-part=cheeks] { fill: #ff8fa3; filter: blur(3px); }
+[data-part=cheeks] { fill: rgb(255 143 163 / .7); }
 [data-face=love] { --face: #ffaccb; }
 [data-face=angry] { --face: #ff8a7a; }
 [data-face=sad] { --face: #9fb6ff; }

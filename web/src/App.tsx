@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { attend } from "./avatar/attention";
 import { Dost, reducedMotion, VIEW } from "./avatar/Dost";
@@ -16,6 +16,7 @@ import { useCover } from "./ui/cover";
 import { Dock } from "./ui/Dock";
 import { statusLine } from "./ui/format";
 import { useAction, useLoad, useTick } from "./ui/hooks";
+import { useLiquid, usePointerLight } from "./ui/liquid";
 import { Pane, PANES, type PaneId, TOP } from "./ui/Pane";
 import { Icon } from "./ui/parts";
 import { usePrefs } from "./ui/prefs";
@@ -46,6 +47,8 @@ export function App() {
   const music = useLive((l) => (l.link === "on" && l.state?.music.playing ? l.state.music.image : null));
   const cover = useCover(music);
   const { solid } = usePrefs();
+  const root = useRef<HTMLDivElement>(null);
+  usePointerLight(root);
 
   useEffect(() => {
     const back = () => move(() => setPane(fromHash()));
@@ -76,7 +79,7 @@ export function App() {
   const style = cover ? ({ "--cover-a": cover[0], "--cover-b": cover[1], "--cover-c": cover[2] } as CSSProperties) : undefined;
 
   return (
-    <div className="app" data-tone={sky.tone} data-sky={sky.part} data-light={sky.light} data-weather={sky.kind ?? undefined}
+    <div ref={root} className="app" data-tone={sky.tone} data-sky={sky.part} data-light={sky.light} data-weather={sky.kind ?? undefined}
       data-link={lost ? "lost" : undefined} data-pane={pane ?? undefined} data-side={pane ? PANES[pane].side : undefined}
       data-cover={cover ? "" : undefined} data-activity={activity} data-solid={solid || undefined} style={style}>
       <World sky={sky} cover={cover ? music : null} />
@@ -124,8 +127,10 @@ function Status() {
 /** Dost on your desk, Settings and Help: named, at the top, out of his world. */
 function System({ open, onOpen }: { open: PaneId | null; onOpen: (p: PaneId | null) => void }) {
   const plugged = useLive((l) => (l.link !== "on" || !l.state ? "Not running" : !l.state.device.connected ? "Not plugged in" : l.state.device.simulator ? "Practice Dost" : "Plugged in"));
+  const glass = useRef<HTMLElement>(null);
+  useLiquid(glass, { bend: 22 });
   return (
-    <nav className="system glass" aria-label="Device and settings">
+    <nav ref={glass} className="system glass" aria-label="Device and settings">
       {TOP.map((id) => (
         <button key={id} className="sys" data-opens={id} aria-expanded={open === id} onClick={() => onOpen(open === id ? null : id)}
           aria-label={id === "device" ? `Device: ${plugged}` : PANES[id].title} title={id === "device" ? plugged : undefined}
@@ -143,9 +148,11 @@ function Bubble({ error }: { error: string | null }) {
   const text = useLive((l) => (l.link === "lost" ? "The program behind me has stopped. Start Dost again and I'll be right back."
     : l.state?.speech?.text || l.state?.text || ""));
   const shown = error ?? text;
+  const glass = useRef<HTMLParagraphElement>(null);
+  useLiquid(glass, { variable: "--g-filter-clear", blur: 5, bend: 30, saturate: 1.5 });
   return (
     <div className="bubble-space" aria-live="polite">
-      {shown && <p className="bubble glass clear" key={shown} data-error={!!error} data-long={shown.length > 60}>{shown}</p>}
+      {shown && <p ref={glass} className="bubble glass clear" key={shown} data-error={!!error} data-long={shown.length > 60}>{shown}</p>}
     </div>
   );
 }

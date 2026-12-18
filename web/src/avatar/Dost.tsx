@@ -23,7 +23,7 @@ const FIN = "M-6-24C24-34 62-30 80-14C90-4 86 12 70 17C46 24 16 26-6 22Z";
 export function FaceParts() {
   return (
     <>
-      <g data-part="cheeks" opacity="0"><ellipse cx="-74" cy="24" rx="15" ry="8" /><ellipse cx="74" cy="24" rx="15" ry="8" /></g>
+      <g data-part="cheeks" opacity="0"><ellipse cx="-74" cy="24" rx="20" ry="11" /><ellipse cx="74" cy="24" rx="20" ry="11" /></g>
       <g data-part="face" className="glow">
         <g transform="translate(-43 -10)"><path data-part="eyeL" /><circle data-part="pupilL" className="pupil" r="0" /><circle data-part="glintL" className="glint" r="4.5" opacity="0" /></g>
         <g transform="translate(43 -10)"><path data-part="eyeR" /><circle data-part="pupilR" className="pupil" r="0" /><circle data-part="glintR" className="glint" r="4.5" opacity="0" /></g>
@@ -82,7 +82,7 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
     };
     const loop = (now: number) => {
       frame = requestAnimationFrame(loop);
-      if (now - last < 30 && !rig.lively) return;
+      if (now - last < 48 && !rig.lively) return;            // resting: 20 drawings a second are enough
       rig.step((now - last) / 1000);
       last = now;
     };
@@ -146,6 +146,7 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
         <linearGradient id={`${id}-fadev`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="200">
           <stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".7" stopColor="#fff" stopOpacity="0" />
         </linearGradient>
+        <radialGradient id={`${id}-shade`}><stop offset="0" stopColor="#0c1430" stopOpacity=".34" /><stop offset=".55" stopColor="#0c1430" stopOpacity=".2" /><stop offset="1" stopColor="#0c1430" stopOpacity="0" /></radialGradient>
         <radialGradient id={`${id}-hover`}><stop offset="0" stopColor="var(--glow)" stopOpacity=".55" /><stop offset="1" stopColor="var(--glow)" stopOpacity="0" /></radialGradient>
         <pattern id={`${id}-knit`} width="14" height="12" patternUnits="userSpaceOnUse">
           <path d="M0 0L7 6L14 0M0 6L7 12L14 6" className="knit" />
@@ -156,7 +157,7 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
 
       {/* his reflection in the glossy floor: the same drawing, upside down, fading */}
       <g className="mirror" mask={`url(#${id}-mirror)`}><use href={`#${id}-me`} transform="scale(1 -1)" /></g>
-      <ellipse data-part="shadow" className="dost-shadow" cx="0" cy="0" rx="86" ry="11" />
+      <ellipse data-part="shadow" className="dost-shadow" cx="0" cy="0" rx="100" ry="15" fill={`url(#${id}-shade)`} />
 
       <g data-part="float" id={`${id}-me`}>
         <ellipse className="hover-glow" cx="0" cy="-44" rx="70" ry="16" fill={`url(#${id}-hover)`} />

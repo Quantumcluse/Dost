@@ -10,7 +10,8 @@
   background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 62%, var(--horizon) 100%); }
 
 .stars { inset: 0 0 calc(100% - var(--horizon-y)) 0; }
-.stars i { position: absolute; border-radius: 50%; background: #fff; opacity: .7; animation: twinkle 5s ease-in-out infinite alternate; }
+.stars i { position: absolute; inset: 0; opacity: .75; }
+.stars i + i { animation: twinkle 4s ease-in-out infinite alternate; }
 @keyframes twinkle { to { opacity: .2; } }
 
 /* the sun walks over his world with the real hour; at night it is the moon */
@@ -43,14 +44,14 @@
 @keyframes turn { to { rotate: 1turn; } }
 
 .clouds { inset: 0 0 calc(100% - var(--horizon-y)) 0; }
-.clouds i { position: absolute; width: 46vw; height: 16vh; border-radius: 50%; background: rgb(255 255 255 / .5); filter: blur(30px);
-  animation: drift 120s linear infinite; }
+.clouds i { position: absolute; width: 46vw; height: 16vh; border-radius: 50%; --c: rgb(255 255 255 / .5);
+  background: radial-gradient(closest-side, var(--c), transparent); animation: drift 120s linear infinite; }
 .clouds i:nth-child(1) { top: 8%; left: -10%; }
 .clouds i:nth-child(2) { top: 30%; left: 40%; width: 36vw; animation-duration: 160s; animation-delay: -60s; }
 .clouds i:nth-child(3) { top: 58%; left: 10%; width: 60vw; height: 12vh; animation-duration: 200s; animation-delay: -20s; }
 .clouds i:nth-child(4) { top: 18%; left: 70%; animation-duration: 140s; animation-delay: -90s; }
-.app[data-tone=deep] .clouds i { background: rgb(120 130 170 / .22); }
-.clouds[data-kind=rain] i, .clouds[data-kind=storm] i { background: rgb(150 158 178 / .5); }
+.app[data-tone=deep] .clouds i { --c: rgb(120 130 170 / .22); }
+.clouds[data-kind=rain] i, .clouds[data-kind=storm] i { --c: rgb(150 158 178 / .5); }
 @keyframes drift { from { translate: -30vw 0; } to { translate: 60vw 0; } }
 
 /* the floor shines: it reflects the sky, the sun and him */
@@ -96,13 +97,21 @@
 
 /* specks of light drifting up, slowly */
 .motes { inset: 0; }
-.motes i { position: absolute; bottom: 10vh; width: 3px; height: 3px; border-radius: 50%; background: var(--g-rim); opacity: 0;
+.motes i { position: absolute; bottom: calc(100vh - var(--floor) + 4vh); width: 3px; height: 3px; border-radius: 50%; background: var(--g-rim); opacity: 0;
   animation: mote linear infinite; }
-@keyframes mote { 0% { opacity: 0; translate: 0 0; } 15% { opacity: .55; } 100% { opacity: 0; translate: 3vw -70vh; } }
+@keyframes mote { 0% { opacity: 0; translate: 0 0; } 15% { opacity: .55; } 100% { opacity: 0; translate: 3vw -55vh; } }
 
-.grain { inset: 0; opacity: .05; mix-blend-mode: overlay;
+.grain { inset: 0; opacity: .035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
 /* the program stopped: the world loses its colour and holds still */
 .app[data-link=lost] .world { filter: grayscale(.85) brightness(.92); }
 .app[data-link=lost] .world * { animation-play-state: paused !important; }
+
+/* depth: the far things move a little against the pointer, the near ones don't */
+.sun, .album, .song-arc { translate: calc(var(--mx, 0) * -12px) calc(var(--my, 0) * -7px); }
+.clouds { translate: calc(var(--mx, 0) * -20px) calc(var(--my, 0) * -8px); }
+.stars { translate: calc(var(--mx, 0) * -5px) calc(var(--my, 0) * -3px); }
+.sun { transition: left 60s linear, top 60s linear, opacity 2s, background 2.4s, translate .6s var(--ease); }
+.album, .song-arc { transition: left .9s var(--ease), translate .6s var(--ease); }
+.clouds, .stars { transition: translate .6s var(--ease); }
