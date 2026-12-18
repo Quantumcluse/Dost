@@ -15,7 +15,9 @@ export function Help() {
         <ul className="list">
           <li><b>Weather:</b> "Is it going to rain?"</li><li><b>Room:</b> "How is the room?"</li><li><b>Sums:</b> "What is 15 percent of 80?"</li>
           <li><b>Feelings:</b> "I'm tired", "Be angry"</li><li><b>Jokes:</b> "Tell me a joke", then "Why?"</li>
-          <li><b>Music:</b> "Play Blinding Lights", "Pause", "Next song"</li><li><b>Timers:</b> "Set a timer for 10 minutes", "Start a focus session"</li>
+          <li><b>Music:</b> "Play Blinding Lights", "Pause", "Next song", "Play my favourite song"</li>
+          <li><b>About you:</b> "My name is Hadi", "My favourite song is…", "I love biryani", "What do you know about me?", "Forget my name"</li>
+          <li><b>Dates:</b> "My exam is on 25 December", "My birthday is on 12 March", "How many days until my exam?"</li><li><b>Timers:</b> "Set a timer for 10 minutes", "Start a focus session"</li>
         </ul>
       </Section>
       <Section title="If something is wrong">
@@ -28,7 +30,7 @@ export function Help() {
           <li><b>Hard to read:</b> turn on "Less transparency" in Settings.</li>
         </ul>
       </Section>
-      <Section title="Privacy"><p>Your voice is turned into text on this laptop and the recording isn't kept. The internet is used only for the weather, for Spotify and its covers, and once to download models.</p></Section>
+      <Section title="Privacy"><p>Your voice is turned into text on this laptop and the recording isn't kept. What you tell him about you is kept only on this laptop; Memory, About you shows it and takes it back. The internet is used only for the weather, for Spotify and its covers, and once to download models.</p></Section>
     </>
   );
 }

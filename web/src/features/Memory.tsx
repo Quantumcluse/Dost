@@ -4,9 +4,10 @@ import { useLive } from "../live/store";
 import { Bars } from "../ui/Chart";
 import { useLoad } from "../ui/hooks";
 import { Choice, Icon, Problem, Section } from "../ui/parts";
+import { AboutYou } from "./AboutYou";
 import { FACE_NAMES } from "./Device";
 
-const TYPES: Record<string, string> = { weather: "Weather", math: "Sums", emotion: "Feelings", room_status: "The room", greeting: "Hellos", music: "Music", joke: "Jokes", timer: "Timers", unknown: "Not understood" };
+const TYPES: Record<string, string> = { weather: "Weather", math: "Sums", emotion: "Feelings", room_status: "The room", greeting: "Hellos", music: "Music", joke: "Jokes", timer: "Timers", memory: "About you", unknown: "Not understood" };
 const FACES: Record<string, string> = Object.fromEntries(FACE_NAMES);
 const seconds = (ms: number | null) => (ms === null ? "No data" : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 const IDEAS = ["What's the weather?", "How is the room?", "Tell me a joke", "I'm happy today"];
@@ -16,6 +17,8 @@ const OWN: Record<string, string> = {
   light_asleep: "It got dark, so I went to sleep.", light_awake: "It got bright, so I woke up.",
   idle_asleep: "It was quiet and dark, so I went to sleep.", manual_asleep: "I was sent to bed.",
   timer_done: "The timer went off.", focus_done: "A focus session ended.", welcome_back: "I said welcome back.",
+  happy_birthday: "I wished you a happy birthday.", countdown_today: "I reminded you that today's the day.",
+  countdown_tomorrow: "I reminded you that tomorrow's the day.",
 };
 
 function dayTitle(d: Date) {
@@ -25,13 +28,14 @@ function dayTitle(d: Date) {
 
 /** What happened: his diary, every conversation, and the numbers. */
 export function Memory({ onSay }: { onSay: (text: string) => void }) {
-  const [view, setView] = useState<"diary" | "said" | "numbers">("diary");
+  const [view, setView] = useState<"diary" | "said" | "numbers" | "you">("diary");
   return (
     <>
-      <Choice label="Show" value={view} onChange={setView} options={[["diary", "Diary"], ["said", "Conversations"], ["numbers", "In numbers"]]} />
+      <Choice label="Show" value={view} onChange={setView} options={[["diary", "Diary"], ["said", "Talks"], ["numbers", "Numbers"], ["you", "About you"]]} />
       {view === "diary" && <Diary />}
       {view === "said" && <Said onSay={onSay} />}
       {view === "numbers" && <Numbers />}
+      {view === "you" && <AboutYou />}
     </>
   );
 }

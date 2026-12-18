@@ -346,6 +346,33 @@ small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2); 
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 
 /* ----- small windows: Dost on top, the dock below, a pane comes up from the bottom ----- */
+/* about you: what he knows, and the days he counts down to */
+.round.small { width: 30px; height: 30px; }
+.round.small .icon { width: 14px; height: 14px; }
+.facts { display: grid; gap: 2px; }
+.facts > div { display: grid; grid-template-columns: minmax(90px, auto) 1fr auto; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
+.facts > div:last-child { border-bottom: 0; }
+.facts dt { font-size: 13px; color: var(--ink-2); }
+.facts dd { font-weight: 500; overflow-wrap: anywhere; }
+.likes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.likes .label { margin-right: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--fill-2); font-size: 14px; }
+.chip button { display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; }
+.chip button:hover { background: var(--fill); }
+.chip .icon { width: 12px; height: 12px; }
+.dates { list-style: none; padding: 0; display: grid; gap: 10px; margin-bottom: 14px; }
+.dates li { display: flex; align-items: center; gap: 12px; }
+.cal { flex: none; display: grid; grid-template-rows: auto 1fr; width: 42px; height: 44px; border-radius: 10px; overflow: hidden; background: var(--fill-2); text-align: center; font: 500 18px/1 var(--ui); letter-spacing: -.02em; place-items: center; padding-bottom: 4px; }
+.cal b { width: 100%; padding: 3px 0 2px; background: var(--signal); color: #fff; font-size: 9.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.date-text { flex: 1; min-width: 0; display: grid; }
+.date-name { font-weight: 500; }
+.date-text .quiet { font-size: 13px; }
+.add-date { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.add-date .check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); min-height: 32px; }
+.add-date .check input { width: 17px; height: 17px; accent-color: var(--signal); }
+.add-date input[type=date] { color-scheme: light; }
+.app[data-tone=deep] .add-date input[type=date] { color-scheme: dark; }
+
 @media (max-width: 860px) {
   .app { --fig-h: clamp(240px, 46vh, 480px); --floor: calc(196px + var(--u) * 480); --pane-w: auto; --cx: 50% !important; --dock-h: 60px; }
   .app[data-pane] { --fig-h: clamp(150px, 26vh, 240px); --floor: calc(70px + var(--u) * 480); }

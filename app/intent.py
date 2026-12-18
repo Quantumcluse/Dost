@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from app import math_solver, spotify, timers
+from app import math_solver, memory, spotify, timers
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT = APP_DIR.parent
@@ -23,7 +23,7 @@ DEFAULT_INTENTS = APP_DIR / "intents.yaml"
 DEFAULT_MODEL = "all-MiniLM-L6-v2"
 
 COMMANDS = ("weather", "math", "emotion", "room_status", "greeting", "music", "joke", "timer",
-            "unknown")
+            "memory", "unknown")
 
 # words that name a face for the "emotion" command
 EMOTION_WORDS = {
@@ -83,6 +83,8 @@ class IntentMatcher:
         text = (text or "").strip()
         if not text:
             return "unknown", 0.0
+        if memory.parse(text):              # "my name is ...", "when is my exam"
+            return "memory", 1.0
         if timers.parse(text):              # "set a timer for ten minutes"
             return "timer", 1.0
         if math_solver.looks_like_math(text):

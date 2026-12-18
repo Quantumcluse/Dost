@@ -8,6 +8,9 @@ greeting:
   - Hey! All systems go.
   - Oh, hi! You found me.
   - Hello, hello! Desk report. Everything is in order.
+  - Hi {name}! Nice to see you.
+  - Hey {name}! All systems go.
+  - Oh, hi {name}! I was hoping you'd say something.
 
 greeting_dark:
   - Hi. It's a bit dark in here.
@@ -67,3 +70,11 @@ welcome_back:
   - There you are! I kept the desk safe.
   - Welcome back. Nothing exploded.
   - You're back! I only pressed a few buttons.
+  - Welcome back, {name}!
+  - There you are, {name}! I kept the desk safe.
+
+happy_birthday:
+  - Happy birthday! I hope today is a great one.
+  - It's your birthday! Happy birthday!
+  - Happy birthday, {name}! I hope today is a great one.
+  - It's your birthday, {name}! Happy birthday!

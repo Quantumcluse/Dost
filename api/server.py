@@ -24,7 +24,7 @@ log = logging.getLogger("dost.api")
 
 MAX_WAV_BYTES = 10_000_000
 Command = Literal["weather", "math", "emotion", "room_status", "greeting", "music", "joke",
-                  "timer", "unknown"]
+                  "timer", "memory", "unknown"]
 
 
 class TextIn(BaseModel):

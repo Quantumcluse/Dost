@@ -782,6 +782,156 @@
     }
    }
   },
+  "/memory": {
+   "get": {
+    "summary": "About You",
+    "operationId": "about_you_memory_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AboutYou"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "summary": "Forget Everything",
+    "operationId": "forget_everything_memory_delete",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AboutYou"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/memory/dates": {
+   "post": {
+    "summary": "Add Date",
+    "operationId": "add_date_memory_dates_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AboutYou"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/memory/dates/{date_id}": {
+   "delete": {
+    "summary": "Delete Date",
+    "operationId": "delete_date_memory_dates__date_id__delete",
+    "parameters": [
+     {
+      "name": "date_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Date Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AboutYou"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/memory/facts/{key}": {
+   "delete": {
+    "summary": "Forget Fact",
+    "operationId": "forget_fact_memory_facts__key__delete",
+    "parameters": [
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Key"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AboutYou"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/settings": {
    "get": {
     "summary": "Read Settings",
@@ -1005,6 +1155,38 @@
  },
  "components": {
   "schemas": {
+   "AboutYou": {
+    "properties": {
+     "facts": {
+      "items": {
+       "$ref": "#/components/schemas/Fact"
+      },
+      "type": "array",
+      "title": "Facts"
+     },
+     "likes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Likes"
+     },
+     "dates": {
+      "items": {
+       "$ref": "#/components/schemas/Soon"
+      },
+      "type": "array",
+      "title": "Dates"
+     }
+    },
+    "type": "object",
+    "required": [
+     "facts",
+     "likes",
+     "dates"
+    ],
+    "title": "AboutYou"
+   },
    "Analytics": {
     "properties": {
      "days": {
@@ -1118,6 +1300,32 @@
     ],
     "title": "Count"
    },
+   "DateIn": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Label"
+     },
+     "day": {
+      "type": "string",
+      "format": "date",
+      "title": "Day"
+     },
+     "yearly": {
+      "type": "boolean",
+      "title": "Yearly",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "day"
+    ],
+    "title": "DateIn"
+   },
    "DecisionIn": {
     "properties": {
      "command": {
@@ -1131,6 +1339,7 @@
        "music",
        "joke",
        "timer",
+       "memory",
        "unknown"
       ],
       "title": "Command",
@@ -1253,6 +1462,29 @@
      "last_touch"
     ],
     "title": "Device"
+   },
+   "Fact": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "value": {
+      "type": "string",
+      "title": "Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "label",
+     "value"
+    ],
+    "title": "Fact"
    },
    "HTTPValidationError": {
     "properties": {
@@ -2123,6 +2355,56 @@
     ],
     "title": "Series"
    },
+   "Soon": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "day": {
+      "type": "string",
+      "title": "Day"
+     },
+     "days": {
+      "type": "integer",
+      "title": "Days"
+     },
+     "yearly": {
+      "type": "boolean",
+      "title": "Yearly"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "event",
+       "birthday"
+      ],
+      "title": "Kind"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "label",
+     "day",
+     "days",
+     "yearly",
+     "kind"
+    ],
+    "title": "Soon",
+    "description": "A date coming up: one you count down to, or your birthday."
+   },
    "Speech": {
     "properties": {
      "text": {
@@ -2342,6 +2624,16 @@
      "voice_on": {
       "type": "boolean",
       "title": "Voice On"
+     },
+     "soon": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Soon"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -2368,7 +2660,8 @@
      "device",
      "sensors",
      "problems",
-     "voice_on"
+     "voice_on",
+     "soon"
     ],
     "title": "State"
    },

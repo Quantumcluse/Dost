@@ -80,7 +80,9 @@ def test_only_the_planned_endpoints(api):
         # V3
         "/events", "/interactions", "/readings", "/analytics", "/journal", "/export/{table}.csv",
         "/device/react", "/device/{action}", "/timer", "/settings", "/voice", "/voice/say",
-        "/voice/stop", "/weather", "/spotify/search", "/logs"}
+        "/voice/stop", "/weather", "/spotify/search", "/logs",
+        # what you told Dost
+        "/memory", "/memory/dates", "/memory/dates/{date_id}", "/memory/facts/{key}"}
     assert api.get("/docs").status_code == 200
 
 

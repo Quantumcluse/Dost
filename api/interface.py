@@ -37,6 +37,12 @@ class TimerIn(BaseModel):
     kind: Literal["timer", "focus"] = "timer"
 
 
+class DateIn(BaseModel):
+    label: str = Field(min_length=1, max_length=60)
+    day: dt.date
+    yearly: bool = False
+
+
 class SayIn(BaseModel):
     text: str = Field(min_length=1, max_length=200)
 
@@ -166,6 +172,41 @@ def add_routes(app: FastAPI, core) -> None:
     def stop_timer():
         core.set_timer(0)
         return {}
+
+    # ----- what you told Dost about you -----
+
+    @r.get("/memory", response_model=s.AboutYou)
+    def about_you():
+        return core.memory.everything()
+
+    @r.post("/memory/dates", response_model=s.AboutYou)
+    def add_date(body: DateIn):
+        if body.day < dt.date.today() and not body.yearly:
+            raise HTTPException(422, "that day is already over")
+        core.memory.add_event(body.label.strip(), body.day, body.yearly)
+        core._publish()
+        return core.memory.everything()
+
+    @r.delete("/memory/dates/{date_id}", response_model=s.AboutYou)
+    def delete_date(date_id: int):
+        core.memory.delete_event(date_id)
+        core._publish()
+        return core.memory.everything()
+
+    @r.delete("/memory/facts/{key}", response_model=s.AboutYou)
+    def forget_fact(key: str):
+        if key.startswith("like:"):
+            core.memory.forget_like(key[5:])
+        else:
+            core.memory.forget(key)
+        core._publish()
+        return core.memory.everything()
+
+    @r.delete("/memory", response_model=s.AboutYou)
+    def forget_everything():
+        core.memory.forget_all()
+        core._publish()
+        return core.memory.everything()
 
     # ----- settings, voice, weather, logs -----
 

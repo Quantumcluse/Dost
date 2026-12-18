@@ -398,6 +398,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** About You */
+        get: operations["about_you_memory_get"];
+        put?: never;
+        post?: never;
+        /** Forget Everything */
+        delete: operations["forget_everything_memory_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memory/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Date */
+        post: operations["add_date_memory_dates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memory/dates/{date_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Date */
+        delete: operations["delete_date_memory_dates__date_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memory/facts/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget Fact */
+        delete: operations["forget_fact_memory_facts__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings": {
         parameters: {
             query?: never;
@@ -525,6 +594,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AboutYou */
+        AboutYou: {
+            /** Facts */
+            facts: components["schemas"]["Fact"][];
+            /** Likes */
+            likes: string[];
+            /** Dates */
+            dates: components["schemas"]["Soon"][];
+        };
         /** Analytics */
         Analytics: {
             /** Days */
@@ -563,6 +641,21 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** DateIn */
+        DateIn: {
+            /** Label */
+            label: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Yearly
+             * @default false
+             */
+            yearly: boolean;
+        };
         /** DecisionIn */
         DecisionIn: {
             /**
@@ -570,7 +663,7 @@ export interface components {
              * @example emotion
              * @enum {string}
              */
-            command: "weather" | "math" | "emotion" | "room_status" | "greeting" | "music" | "joke" | "timer" | "unknown";
+            command: "weather" | "math" | "emotion" | "room_status" | "greeting" | "music" | "joke" | "timer" | "memory" | "unknown";
             reading: components["schemas"]["Reading"];
             /**
              * Confidence
@@ -601,6 +694,15 @@ export interface components {
             last_ack_ms: number | null;
             /** Last Touch */
             last_touch: number | null;
+        };
+        /** Fact */
+        Fact: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -854,6 +956,27 @@ export interface components {
             /** Light */
             light: (number | null)[];
         };
+        /**
+         * Soon
+         * @description A date coming up: one you count down to, or your birthday.
+         */
+        Soon: {
+            /** Id */
+            id: number | null;
+            /** Label */
+            label: string;
+            /** Day */
+            day: string;
+            /** Days */
+            days: number;
+            /** Yearly */
+            yearly: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "event" | "birthday";
+        };
         /** Speech */
         Speech: {
             /** Text */
@@ -922,6 +1045,7 @@ export interface components {
             problems: components["schemas"]["Problem"][];
             /** Voice On */
             voice_on: boolean;
+            soon: components["schemas"]["Soon"] | null;
         };
         /** TextIn */
         TextIn: {
@@ -1669,6 +1793,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+        };
+    };
+    about_you_memory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutYou"];
+                };
+            };
+        };
+    };
+    forget_everything_memory_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutYou"];
+                };
+            };
+        };
+    };
+    add_date_memory_dates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutYou"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_date_memory_dates__date_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutYou"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_fact_memory_facts__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutYou"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

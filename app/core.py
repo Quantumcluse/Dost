@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import json
 import logging
+import re
 import sys
 import threading
 import time
@@ -18,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from app import (db, events, fusion, idle, intent, jokes, lines, link, presence, settings,
+from app import (db, events, fusion, idle, intent, jokes, lines, link, memory, presence, settings,
                  simulator, spotify, stt, timers, weather)
 from app.companion import Companion, Layer
 from app.voice import Voice
@@ -41,7 +43,10 @@ STYLES = {
     "joke": "joke", "joke_answer": "punchline",
     "timer_done": "notice", "focus_done": "notice",
     "confused": "sorry", "sad": "sorry", "music": "music", "sleepy": "sleepy",
+    "happy_birthday": "greeting",
 }
+NAMED = ("greeting", "welcome_back", "happy_birthday", "remember_name")   # lines that can use your name
+_FAVOURITE_SONG = re.compile(r"\bmy fav(?:ou?rite|e) (?:song|track)\b", re.I)
 
 
 def load_config(path: str | Path = APP_DIR / "config.yaml") -> dict:
@@ -121,6 +126,9 @@ class Core:
         self.voice.on_start = self._on_speech_start
         self.voice.on_end = self._on_speech_end
         self.voice.on_problem = lambda why: self._problem("voice", why)
+
+        self.memory = memory.Memory(self.db)
+        self._days_checked = 0.0
 
         self.jokes = jokes.JokeBook(jokes.load(APP_DIR / "jokes.yaml"))
         self.pending_joke: dict | None = None      # told, waiting for "what?" or "why?"
@@ -445,6 +453,8 @@ class Core:
                 command, confidence, answer = "joke", 1.0, told["a"]
             elif command == "timer":
                 decision = self._timer_command(text)
+            elif command == "memory":
+                decision = self._memory_command(text)
             else:
                 wx = self.get_weather() if command == "weather" else None
                 joke = self.jokes.next() if command == "joke" and sure else None
@@ -459,6 +469,13 @@ class Core:
         return spotify.open_player() if self.cfg["spotify"]["open_player"] else None
 
     def _music(self, action: str) -> dict:
+        if action.startswith("play:") and _FAVOURITE_SONG.search(action):
+            song = self.memory.facts.get("favourite:song")
+            if not song:
+                return {"ok": False, "action": "play", "track": None, "code": "not_found",
+                        "message": "You haven't told me your favourite song yet. Say: my favourite song is, "
+                                   "and its name."}
+            action = f"play:{song}"
         music = self.spotify.handle(action)
         if music["ok"]:
             self.music_playing = music["action"] != "pause"
@@ -507,8 +524,7 @@ class Core:
     def _react(self, decision: fusion.Decision, text: str, source: str, t0: float,
                command: str, confidence: float, answer, error: str | None = None) -> dict:
         """Shows the decision, waits until the desk shows it too, logs it and says it."""
-        if decision.say:
-            decision.say = self.lines.pick(decision.rule, decision.say)
+        self._line(decision)
         with self._lock:
             self.last_command_at = time.monotonic()
             self.idle.busy(problem=bool(error) or decision.face == "confused")
@@ -673,7 +689,7 @@ class Core:
 
     def _own_words(self, d: fusion.Decision, seconds: float, aloud: bool = True):
         """Something Dost says without being asked."""
-        d.say = self.lines.pick(d.rule, d.say)
+        self._line(d)
         with self._lock:
             self.companion.claim(Layer.ANSWER, d, seconds)
             self.idle.busy()
@@ -682,6 +698,152 @@ class Core:
             self._publish()
         if aloud:
             self.say(d.say, STYLES.get(d.rule, "notice"))
+
+    def _line(self, d: fusion.Decision):
+        """One of the ways to say it, with your name where there is a line for that."""
+        name = self.memory.name
+        if d.say:
+            d.say = self.lines.pick(d.rule, d.say, **({"name": name} if name and d.rule in NAMED else {}))
+        if name and d.rule == "greeting" and d.text == "Hi!" and len(name) <= 12:
+            d.text = f"Hi {name}!"
+
+    # ----- what you told Dost about you -----
+
+    def _memory_command(self, text: str) -> fusion.Decision:
+        said = memory.parse(text)
+        m = self.memory
+        off = fusion._led(self.cfg, "off")
+
+        def d(face, text_, say, rule, reason):
+            return fusion.face_light(fusion.Decision(face=face, text=text_[:40], say=say, led=off,
+                                                     rule=rule, reason=reason), self.cfg)
+
+        def when(day: dt.date) -> str:
+            words = day.strftime("%d %B").lstrip("0")
+            return words if day.year == dt.date.today().year or (day - dt.date.today()).days < 300 \
+                else f"{words} {day.year}"
+
+        if said is None:
+            return d("confused", "Say that again?", "Can you say that again?", "low_confidence", "not about you")
+        if said.kind == "remember":
+            key, value = said.key, said.value
+            if key == "name":
+                m.remember(key, value)
+                return d("happy", f"Hi {value}!", f"Nice to meet you, {value}. I'll remember that.",
+                         "remember_name", f"your name is {value}")
+            if key == "birthday":
+                m.remember(key, value)
+                b = m.birthday()
+                left = memory.days_until(b)
+                extra = " That's today! Happy birthday!" if left == 0 else \
+                    f" That's {memory.in_days(left)}!" if left <= memory.SHOW_BIRTHDAY_DAYS else ""
+                return d("love" if left == 0 else "happy", f"Birthday {b.strftime('%d %b').lstrip('0')}",
+                         f"Your birthday is on {when(b)}. I'll remember.{extra}", "remember", "your birthday")
+            if key == "like":
+                m.remember(key, value)
+                return d("happy", f"You like {value}", f"Noted. You like {value}.", "remember", f"you like {value}")
+            m.remember(key, value)
+            what = memory.label(key)
+            return d("happy", value, f"{what[0].upper()}{what[1:]} is {value}. Got it." if key not in ("city", "from")
+                     else f"You {'live in' if key == 'city' else 'are from'} {value}. Got it.", "remember", what)
+        if said.kind == "event":
+            e = m.add_event(said.value, said.day, said.yearly)
+            day = dt.date.fromisoformat(e["day"])
+            left = memory.days_until(day)
+            name = e["label"][0].upper() + e["label"][1:]
+            return d("happy", f"{name} {memory.in_days(left)}",
+                     f"Okay, your {e['label']} is on {when(day)}. That's {memory.in_days(left)}. I'll count down.",
+                     "countdown_set", f"counting down to {e['label']} on {day}")
+        if said.kind == "recall":
+            if said.key == "likes":
+                likes = m.likes
+                return d("happy", ", ".join(likes[-3:]), f"You like {memory._and(likes[-6:])}.", "recall", "what you like") \
+                    if likes else d("curious", "Not yet", "You haven't told me what you like yet. Say: I like, and what it is.",
+                                    "recall_unknown", "nothing liked yet")
+            if said.key == "birthday":
+                b = m.birthday()
+                if b:
+                    left = memory.days_until(b)
+                    return d("love" if left == 0 else "happy", f"Birthday {memory.in_days(left)}",
+                             "It's today! Happy birthday!" if left == 0 else
+                             f"Your birthday is on {when(b)}. That's {memory.in_days(left)}.", "recall", "your birthday")
+            elif said.key in m.facts:
+                v, what = m.facts[said.key], memory.label(said.key)
+                say = f"Your name is {v}." if said.key == "name" else \
+                    f"You {'live in' if said.key == 'city' else 'are from'} {v}." if said.key in ("city", "from") else \
+                    f"{what[0].upper()}{what[1:]} is {v}."
+                return d("happy", v, say, "recall", what)
+            what = memory.label(said.key)
+            return d("curious", "You haven't told me", f"You haven't told me {what} yet.", "recall_unknown",
+                     f"{what} is not known")
+        if said.kind == "recall_event":
+            e = m.find_event(said.key)
+            if e:
+                day = m.next_day(e)
+                left = memory.days_until(day)
+                name = e["label"][0].upper() + e["label"][1:]
+                if left < 0:
+                    return d("neutral", f"{name} is over", f"Your {e['label']} was on {when(day)}.", "recall", "a past date")
+                return d("happy", f"{name} {memory.in_days(left)}",
+                         f"Your {e['label']} is {memory.in_days(left)}, on {when(day)}.", "recall", f"counting down to {e['label']}")
+            return d("curious", "When is that?", f"I don't know when your {said.key} is. Say: my {said.key} is on, "
+                     "and the date.", "recall_unknown", f"no date for {said.key}")
+        if said.kind == "about_me":
+            words = m.summary()
+            if not words:
+                return d("curious", "Tell me!", "You haven't told me anything about you yet. Try: my name is, "
+                         "and your name.", "recall_unknown", "nothing known yet")
+            return d("happy", "About you", words, "recall", "everything you told me")
+        if said.kind == "forget_all":
+            m.forget_all()
+            return d("sad", "Forgotten", "Okay. I've forgotten everything you told me about you.", "forget",
+                     "you asked me to forget everything")
+        if said.kind == "forget":
+            what = f"your {said.key[6:]}" if said.key.startswith("event:") else memory.label(said.key)
+            found = m.forget(said.key)
+            return d("neutral", "Forgotten" if found else "Didn't know",
+                     f"Okay, I've forgotten {what}." if found else f"I didn't know {what} anyway.", "forget", f"forget {what}")
+        return d("confused", "Say that again?", "Can you say that again?", "low_confidence", "not about you")
+
+    def _check_days(self):
+        """On your birthday, and on the day before and the day of a date you count down to,
+        Dost says so once, when you are at the laptop and it isn't quiet hours."""
+        now = time.monotonic()
+        if now - self._days_checked < 30:
+            return
+        self._days_checked = now
+        p = self.cfg["presence"]
+        idle_s = self.presence.idle()
+        if idle_s is None or idle_s > 60 or presence.in_quiet_hours(dt.datetime.now().hour, p["quiet_from"], p["quiet_to"]):
+            return
+        with self._lock:
+            if self.companion.current().layer > Layer.MUSIC or self.speech:
+                return
+        today = dt.date.today().isoformat()
+        said = json.loads(self.memory.facts.get("_said", "{}"))
+        if said.get("day") != today:
+            said = {"day": today, "done": []}
+        for u in self.memory.upcoming():
+            key = f"{u['kind']}:{u['id']}:{u['days']}"
+            if u["days"] > 1 or key in said["done"] or (u["kind"] == "birthday" and u["days"] != 0):
+                continue
+            label_ = u["label"][0].upper() + u["label"][1:]
+            if u["kind"] == "birthday":
+                d = fusion.Decision(face="love", text="Happy birthday!", buzz="alert", led=[200, 40, 90],
+                                    say="Happy birthday! I hope today is a great one.", rule="happy_birthday",
+                                    reason="it's your birthday")
+            elif u["days"] == 0:
+                d = fusion.Decision(face="happy", text=f"{label_} today!", buzz="short",
+                                    led=fusion._led(self.cfg, "green"), say=f"Today's the day: your {u['label']}. Good luck!",
+                                    rule="countdown_today", reason=f"your {u['label']} is today")
+            else:
+                d = fusion.Decision(face="curious", text=f"{label_} tomorrow", buzz="short", led=fusion._led(self.cfg, "off"),
+                                    say=f"Don't forget: your {u['label']} is tomorrow.", rule="countdown_tomorrow",
+                                    reason=f"your {u['label']} is tomorrow")
+            said["done"].append(key)
+            self.memory.remember("_said", json.dumps(said))
+            self._own_words(d, 8)
+            return
 
     def _claim_music(self):
         """The music claim follows what Spotify plays. Needs _lock."""
@@ -801,6 +963,7 @@ class Core:
         self._check_light()
         self._check_idle()
         self._check_timer()
+        self._check_days()
         with self._lock:
             if self._sync_at is None:
                 self._show()
@@ -889,4 +1052,5 @@ class Core:
                 "sensors": {**self.link.sensors(), "dark": self._dark},
                 "problems": [{"code": k, "message": v} for k, v in sorted(self.problems.items())],
                 "voice_on": self.cfg["speak"]["enabled"],
+                "soon": self.memory.soon(),
             }

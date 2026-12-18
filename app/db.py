@@ -42,7 +42,31 @@ CREATE TABLE IF NOT EXISTS timers (
     ends_at REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS facts (           -- what you told Dost about you (app/memory.py)
+    key     TEXT PRIMARY KEY,
+    value   TEXT NOT NULL,
+    ts      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dates (           -- days you count down to
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    label   TEXT NOT NULL,
+    day     TEXT NOT NULL,                   -- YYYY-MM-DD
+    yearly  INTEGER NOT NULL DEFAULT 0,
+    ts      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS focus_sessions (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    started   TEXT NOT NULL,
+    ended     TEXT NOT NULL,
+    planned_s INTEGER NOT NULL,
+    focused_s INTEGER NOT NULL,
+    finished  INTEGER NOT NULL               -- 1: ran to the end, 0: stopped early
+);
+
 CREATE INDEX IF NOT EXISTS idx_readings_ts ON sensor_readings(ts);
+CREATE INDEX IF NOT EXISTS idx_focus_started ON focus_sessions(started);
 CREATE INDEX IF NOT EXISTS idx_interactions_ts ON interactions(ts);
 """
 
@@ -119,6 +143,68 @@ class Database:
             )
             self._commit()
             return cur.lastrowid
+
+    # ----- what you told Dost -----
+
+    def facts(self) -> list[dict]:
+        return self._rows("SELECT key, value, ts FROM facts ORDER BY ts")
+
+    def set_fact(self, key: str, value: str) -> None:
+        with self._lock:
+            self._conn.execute("INSERT INTO facts (key, value, ts) VALUES (?, ?, ?) ON CONFLICT(key) "
+                               "DO UPDATE SET value = excluded.value, ts = excluded.ts", (key, value, now_iso()))
+            self._commit()
+
+    def delete_fact(self, key: str) -> None:
+        with self._lock:
+            self._conn.execute("DELETE FROM facts WHERE key = ?", (key,))
+            self._commit()
+
+    def dates(self) -> list[dict]:
+        return self._rows("SELECT id, label, day, yearly FROM dates ORDER BY day")
+
+    def add_date(self, label: str, day: str, yearly: bool) -> int:
+        with self._lock:
+            cur = self._conn.execute("INSERT INTO dates (label, day, yearly, ts) VALUES (?, ?, ?, ?)",
+                                     (label, day, int(yearly), now_iso()))
+            self._commit()
+            return cur.lastrowid
+
+    def delete_date(self, date_id: int) -> bool:
+        with self._lock:
+            n = self._conn.execute("DELETE FROM dates WHERE id = ?", (date_id,)).rowcount
+            self._commit()
+            return n > 0
+
+    def forget_everything(self) -> None:
+        with self._lock:
+            self._conn.execute("DELETE FROM facts")
+            self._conn.execute("DELETE FROM dates")
+            self._commit()
+
+    # ----- focus -----
+
+    def add_focus(self, started: float, ended: float, planned_s: int, focused_s: int, finished: bool) -> None:
+        iso = lambda t: dt.datetime.fromtimestamp(t).isoformat(timespec="seconds")  # noqa: E731
+        with self._lock:
+            self._conn.execute("INSERT INTO focus_sessions (started, ended, planned_s, focused_s, finished) "
+                               "VALUES (?, ?, ?, ?, ?)", (iso(started), iso(ended), planned_s, focused_s, int(finished)))
+            self._commit()
+
+    def focus_days(self, days: int = 7, today: dt.date | None = None) -> list[dict]:
+        """Seconds of focus on each of the last days, oldest first."""
+        today = today or dt.date.today()
+        first = today - dt.timedelta(days=days - 1)
+        rows = {r["day"]: r for r in self._rows(
+            "SELECT substr(started, 1, 10) AS day, SUM(focused_s) AS s, COUNT(*) AS n, SUM(finished) AS done "
+            "FROM focus_sessions WHERE started >= ? GROUP BY 1", (first.isoformat(),))}
+        out = []
+        for i in range(days):
+            d = (first + dt.timedelta(days=i)).isoformat()
+            r = rows.get(d)
+            out.append({"day": d, "seconds": int(r["s"]) if r else 0, "sessions": r["n"] if r else 0,
+                        "finished": int(r["done"] or 0) if r else 0})
+        return out
 
     # ----- reads -----
 

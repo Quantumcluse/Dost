@@ -58,6 +58,28 @@ class TimerState(BaseModel):
     ends_at: float
 
 
+class Soon(BaseModel):
+    """A date coming up: one you count down to, or your birthday."""
+    id: int | None
+    label: str
+    day: str                    # YYYY-MM-DD
+    days: int                   # from today
+    yearly: bool
+    kind: Literal["event", "birthday"]
+
+
+class Fact(BaseModel):
+    key: str
+    label: str
+    value: str
+
+
+class AboutYou(BaseModel):
+    facts: list[Fact]
+    likes: list[str]
+    dates: list[Soon]
+
+
 class Device(BaseModel):
     connected: bool
     simulator: bool
@@ -97,6 +119,7 @@ class State(BaseModel):
     sensors: Sensors
     problems: list[Problem]
     voice_on: bool
+    soon: Soon | None
 
 
 class Interaction(BaseModel):

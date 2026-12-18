@@ -11,7 +11,7 @@ test("a typed question is answered on both bodies and remembered", async ({ page
   await expect(page.locator(".bubble")).toContainText("84");
   expect((await state(page)).face).toBe("happy");
   await page.getByRole("button", { name: /^Memory/ }).click();
-  await page.getByRole("radio", { name: "Conversations" }).check();
+  await page.getByRole("radio", { name: "Talks" }).check();
   await expect(page.locator(".entry").first()).toContainText("what is 12 times 7");
 });
 
@@ -118,7 +118,26 @@ test("less transparency is remembered in this window", async ({ page }) => {
 
 test("the tables can be downloaded", async ({ page }) => {
   await page.goto("/#memory");
-  await page.getByRole("radio", { name: "In numbers" }).check();
+  await page.getByRole("radio", { name: "Numbers" }).check();
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: /Everything that was said/ }).click()]);
   expect(file.suggestedFilename()).toBe("dost_interactions.csv");
+});
+
+test("what you tell him about you is listed, and can be taken back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Say something to Dost").fill("my favourite food is biryani");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".bubble")).toContainText("Your favourite food is biryani");
+  await page.goto("/#memory");
+  await page.getByRole("radio", { name: "About you" }).check();
+  await expect(page.locator(".facts")).toContainText("Favourite food");
+  await page.getByLabel("What", { exact: true }).fill("Maths exam");
+  const soon = new Date(Date.now() + 5 * 86400_000);
+  await page.getByLabel("When").fill(`${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, "0")}-${String(soon.getDate()).padStart(2, "0")}`);
+  await page.getByRole("button", { name: "Count down" }).click();
+  await expect(page.locator(".dates")).toContainText("In 5 days");
+  await page.getByRole("button", { name: "Forget: favourite food" }).click();
+  await expect(page.locator(".facts")).toHaveCount(0);
+  await page.getByRole("button", { name: "Forget maths exam" }).click();
+  await expect(page.locator(".dates")).toHaveCount(0);
 });
