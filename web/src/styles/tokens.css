@@ -1,6 +1,6 @@
 /*
- * The names everything else uses. Two typefaces: Geist for the interface, and Fraunces, soft and
- * round, only for what Dost himself says. The world has a palette for each part of the day; the
+ * The names everything else uses. One typeface for everything, Apple's San Francisco or the
+ * nearest open one. The world has a palette for each part of the day; the
  * glass and the ink follow its tone (light by day, deep at dusk, at night and in a dark room).
  */
 @property --sky-top { syntax: "<color>"; inherits: true; initial-value: #9dbfe6; }
@@ -11,8 +11,8 @@
 @property --sun { syntax: "<color>"; inherits: true; initial-value: #fff4dc; }
 
 :root {
-  --ui: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --voice: "Fraunces Variable", Georgia, serif;
+  /* Apple's own San Francisco where the system has it (a Mac), otherwise Inter, the open font closest to it */
+  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --spring: cubic-bezier(.3, 1.35, .45, 1);
   --soft: cubic-bezier(.4, 0, .2, 1);

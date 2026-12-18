@@ -67,8 +67,8 @@
 [data-face=offline] { --face: #69728f; }
 [data-face=happy], [data-face=laugh] { --face: #b4ffe0; }
 
-.zzz { font: 600 40px var(--voice, serif); fill: var(--ink); }
-.question { font: 600 64px var(--voice, serif); fill: var(--scarf); }
+.zzz { font: 600 40px var(--ui, sans-serif); fill: var(--ink); }
+.question { font: 600 64px var(--ui, sans-serif); fill: var(--scarf); }
 .note { fill: var(--ink); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
 .sweat { fill: #7cc8ef; }
 

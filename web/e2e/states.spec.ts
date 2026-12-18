@@ -20,6 +20,7 @@ test("music: headphones, the cover in the dock, and the song's place", async ({ 
   await expect(page.getByRole("button", { name: "Pause" })).toBeEnabled();
   await expect(page.getByRole("progressbar", { name: "Position in the song" })).toHaveAttribute("aria-valuetext", /of 3:20$/);
   await expect(page.locator("[data-opens=music]")).toHaveAttribute("aria-label", "Music: Blinding Lights by The Weeknd");
+  await expect(page.locator(".bubble"), "the song's name is on the sticker, not in a bubble").toHaveCount(0);
   await shot(page, "music");
   await show(page, { ...calm });
   await expect(page.locator("[data-part=headphones]")).toHaveAttribute("opacity", "0");

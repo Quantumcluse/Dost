@@ -1,5 +1,4 @@
-import "@fontsource-variable/fraunces/soft.css";
-import "@fontsource-variable/geist";
+import "@fontsource-variable/inter/opsz.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { Gallery } from "./dev/Gallery";

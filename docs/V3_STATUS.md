@@ -66,9 +66,10 @@ him in a small world of his own, under a layer of glass.
   bends what is behind it like a thick lens, and the pointer is a light that the rims catch; far
   things (sun, clouds, stars) shift a little against it. "Less transparency" in Settings,
   or the Windows setting, makes everything solid.
-- **Type**: Geist for the interface, in light weights (regular for reading, medium for labels,
-  semibold only for titles), Fraunces (soft, light) only for what Dost says: his speech bubble,
-  his sentences in the panes, and his diary.
+- **Type**: one typeface everywhere, also for what Dost says: Apple's San Francisco where the
+  system has it (a Mac), otherwise Inter, the open font closest to it (SF Pro may not be shipped
+  with an app). Light weights: regular for reading, medium for labels, semibold only for titles.
+- While a song plays, its name is only on the sticker; the speech bubble shows what he says.
 - Small windows (under 860 px): Dost on top, the talk line and the dock below him, panes as
   sheets from the bottom.
 

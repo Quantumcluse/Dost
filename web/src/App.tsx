@@ -149,7 +149,7 @@ function System({ open, onOpen }: { open: PaneId | null; onOpen: (p: PaneId | nu
 /** What Dost says, in his own voice, beside his head. */
 function Bubble({ error }: { error: string | null }) {
   const text = useLive((l) => (l.link === "lost" ? "The program behind me has stopped. Start Dost again and I'll be right back."
-    : l.state?.speech?.text || l.state?.text || ""));
+    : l.state?.speech?.text || (l.state?.text && l.state.text !== l.state.music.track ? l.state.text : "")));   // the song's name is on the sticker already
   const shown = error ?? text;
   const glass = useRef<HTMLParagraphElement>(null);
   useLiquid(glass, { variable: "--g-filter-clear", blur: 5, bend: 30, saturate: 1.5 });
