@@ -7,6 +7,7 @@ export function Help() {
       <Section title="His world">
         <p>Everything around him is real. The sun crosses his sky with the time of day and is the moon at night. The weather outside drifts and falls there. When his light sensor says your room is dark, it's night in his world too, and a lit room in the evening glows like a lamp.</p>
         <p>Small stickers above his head show what is going on: the song he is listening to (its colours tint the sky), a day you count down to, or rain and snow outside. Press one to open it. When rain starts, he tells you. While he listens, rings spread over the floor. A timer is a ring of light around him that runs out with the time.</p>
+        <p>After a long time at the laptop without a break he suggests a stretch, and does it with you, or a glass of water. Deep in the night, with the light still on, he suggests bed. He only knows whether a key or the mouse was used lately, never what you do. Settings, Looking after you turns these off.</p>
       </Section>
       <Section title="Finding things">
         <p>The bar at his feet opens Music, Room, Memory and Focus; each shows how it is right now. Device, Settings and Help are at the top. What you open appears beside him, and Esc or Back closes it. Move the pointer onto his head and he leans in; click to pat him.</p>

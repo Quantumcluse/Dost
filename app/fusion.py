@@ -371,6 +371,20 @@ def weather_turned(weather: dict, cfg: dict) -> Decision:
                            + (f", {temp:.0f}°C" if temp is not None else ""))
 
 
+def nudge(kind: str, clock, cfg: dict) -> Decision:
+    """Looking after you: "move" (stretch), "water" or "sleep" (app/wellbeing.py)."""
+    if kind == "sleep":
+        hour = clock.strftime("%I").lstrip("0") + (" AM" if clock.hour < 12 else " PM")
+        return Decision(face="sleepy", text=f"It's {hour}. Bed?", buzz="none", led=_led(cfg, "dim"),
+                        say="It's very late. Sleep would do you good. Bed?", rule="sleep_nudge",
+                        reason="deep in the night, the light on and you still at the laptop")
+    if kind == "water":
+        return Decision(face="happy", text="Water break?", buzz="short", led=_led(cfg, "off"),
+                        say="How about a glass of water?", rule="water_nudge", reason="time for water")
+    return Decision(face="curious", text="Stretch time!", buzz="short", led=_led(cfg, "off"),
+                    say="Time to stand up and stretch. With me?", rule="move_nudge", reason="time to move")
+
+
 def welcome_back(away_min: float, cfg: dict) -> Decision:
     return Decision(face="happy", text="You're back!", buzz="none", led=_led(cfg, "green"),
                     say="Oh, you're back!", rule="welcome_back",

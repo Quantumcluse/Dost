@@ -83,3 +83,18 @@ rain_started:
   - It just started raining outside.
   - Listen. Rain, outside.
   - It's raining now. Good thing we're indoors.
+
+move_nudge:
+  - You've been at the laptop for {time}. Stand up and stretch with me?
+  - "{time} without a break. Time to stretch your legs!"
+  - That's {time} of sitting. Arms up, big stretch!
+
+water_nudge:
+  - "{time} at the laptop. How about a glass of water?"
+  - You've been going for {time}. A sip of water?
+  - "{time} already! Water break?"
+
+sleep_nudge:
+  - It's very late. Sleep would do you good. Bed?
+  - It's the middle of the night. Your brain wants sleep. So do I.
+  - Still up? Tomorrow will be easier after some sleep.

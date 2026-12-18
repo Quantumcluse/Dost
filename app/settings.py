@@ -72,6 +72,9 @@ ALLOWED = {
     "weather.latitude": _number(-90, 90),
     "weather.longitude": _number(-180, 180),
     "spotify.open_player": _switch,
+    "wellbeing.nudges": _switch,
+    "wellbeing.sit_min": _number(30, 240, whole=True),
+    "wellbeing.late_night": _switch,
 }
 
 

@@ -78,6 +78,7 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
         ...(fixed.current ? { asleep: fixed.current.pose.zzz > 0, music: fixed.current.pose.headphones > 0, listening: fixed.current.pose.ears > 0 }
           : { asleep: on && state.face === "sleepy", music: on && state.face === "music", listening: on && state.face === "listening" }),
         attend: getAttention(),
+        stretching: on && !fixed.current && state.rule === "move_nudge",
       };
     };
     const loop = (now: number) => {

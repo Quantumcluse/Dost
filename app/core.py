@@ -21,7 +21,7 @@ from pathlib import Path
 import yaml
 
 from app import (db, events, fusion, idle, intent, jokes, lines, link, memory, presence, settings,
-                 simulator, spotify, stt, timers, weather)
+                 simulator, spotify, stt, timers, weather, wellbeing)
 from app.companion import Companion, Layer
 from app.voice import Voice
 
@@ -134,6 +134,7 @@ class Core:
         self.voice.on_problem = lambda why: self._problem("voice", why)
 
         self.memory = memory.Memory(self.db)
+        self.wellbeing = wellbeing.Wellbeing()
         self._days_checked = 0.0
         self.outside: dict | None = None    # the weather, looked at every few minutes
         self._outside_at = time.monotonic() - cfg["weather"]["watch_min"] * 60 + FIRST_WEATHER_S
@@ -695,9 +696,10 @@ class Core:
         self.db.insert_interaction(source="idle", rule=d.rule, face=d.face)
         log.info("%s: %s", d.rule, d.reason)
 
-    def _own_words(self, d: fusion.Decision, seconds: float, aloud: bool = True):
-        """Something Dost says without being asked."""
-        self._line(d)
+    def _own_words(self, d: fusion.Decision, seconds: float, aloud: bool = True, picked: bool = False):
+        """Something Dost says without being asked. picked: d.say is already the line to say."""
+        if not picked:
+            self._line(d)
         with self._lock:
             self.companion.claim(Layer.ANSWER, d, seconds)
             self.idle.busy()
@@ -944,6 +946,28 @@ class Core:
         quiet = presence.in_quiet_hours(dt.datetime.now().hour, p["quiet_from"], p["quiet_to"])
         self._own_words(fusion.welcome_back(away, self.cfg), 5, aloud=not quiet)
 
+    def _check_wellbeing(self):
+        """A stretch, water, or bed, when it's time (app/wellbeing.py)."""
+        with self._lock:
+            if self.companion.current().layer > Layer.MUSIC or self.speech or self._thinking:
+                return
+            focusing = bool(self.timer and self.timer.kind == "focus")
+        clock = dt.datetime.now()
+        n = self.wellbeing.step(self.presence.idle(), time.monotonic(), clock, self.cfg["wellbeing"],
+                                self._dark, focusing)
+        if n is None:
+            return
+        p = self.cfg["presence"]
+        quiet = presence.in_quiet_hours(clock.hour, p["quiet_from"], p["quiet_to"])
+        d = fusion.nudge(n.kind, clock, self.cfg)
+        if n.minutes:
+            d.say = self.lines.pick(d.rule, d.say, time=wellbeing.spoken_minutes(n.minutes))
+            d.reason += f" after {n.minutes} minutes at the laptop"
+        else:
+            d.say = self.lines.pick(d.rule, d.say)
+        d.say = d.say[:1].upper() + d.say[1:]
+        self._own_words(d, 12 if n.kind == "move" else 8, aloud=not quiet, picked=True)
+
     def _rest_look(self) -> fusion.Decision:
         text = ""
         if self.timer and self.timer.left():
@@ -985,6 +1009,7 @@ class Core:
                 if time.monotonic() - last_presence >= 1:
                     last_presence = time.monotonic()
                     self._check_presence()
+                    self._check_wellbeing()
             except Exception:  # noqa: BLE001 - never stop the loop
                 log.exception("tick failed")
 

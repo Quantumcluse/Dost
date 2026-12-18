@@ -82,6 +82,11 @@ export function Settings() {
           <label key={id} className="field"><span>{label}</span><select value={Number(v[id])} onChange={(e) => c.save(id, +e.target.value)}>{HOURS.map((n, h) => <option key={h} value={h}>{n}</option>)}</select></label>
         ))}</div>
       </Section>
+      <Section title="Looking after you">
+        <Switch id="wellbeing.nudges" label="Stretch and water breaks" note="After a long time at the laptop without a break" c={c} />
+        {!!v["wellbeing.nudges"] && <Num id="wellbeing.sit_min" label="After this many minutes" c={c} />}
+        <Switch id="wellbeing.late_night" label="Bedtime nudge" note="Deep in the night, when the light is still on" c={c} />
+      </Section>
       <Section title="Spotify">
         <SpotifyAccountForm />
         <Switch id="spotify.open_player" label="Open Spotify when it's closed" c={c} />

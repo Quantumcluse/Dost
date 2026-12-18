@@ -32,6 +32,8 @@ export type RigInput = {
   listening: boolean;
   /** Where the interface would like him to look, if anywhere. */
   attend?: Attention;
+  /** He suggested a stretch: he does it too, arms up. */
+  stretching?: boolean;
 };
 
 const between = (a: number, b: number) => a + Math.random() * (b - a);
@@ -57,6 +59,7 @@ export class Rig {
   private twitchL = -9;
   private twitchR = -9;
   private nextTwitch = 4;
+  private reach = { a: 0, v: 0 };     // his hands going up over his head, for a stretch
 
   constructor(svg: Element, private input: () => RigInput, private still = false) {
     svg.querySelectorAll<SVGElement>("[data-part]").forEach((e) => { this.part[e.dataset.part!] = e; });
@@ -64,7 +67,7 @@ export class Rig {
 
   /** Something quick is going on: draw every frame. Otherwise half of them are enough. */
   get lively() {
-    return this.blinkAt >= 0 || !!this.input().speech || Math.abs(this.hop.v) > 20 || Math.abs(this.tail.v) > 30 || KEYS.some((k) => Math.abs(this.speed[k]) > (k in SMALL ? 0.4 : 12));
+    return this.blinkAt >= 0 || !!this.input().speech || Math.abs(this.hop.v) > 20 || Math.abs(this.tail.v) > 30 || this.reach.a > 0.02 || KEYS.some((k) => Math.abs(this.speed[k]) > (k in SMALL ? 0.4 : 12));
   }
 
   /** Where the pointer is seen from his face, each way from -1 to 1. */
@@ -94,6 +97,15 @@ export class Rig {
       goal.armR = 148 + Math.sin(waving * 11) * 16;
       goal.elbowR = -26;
       goal.bend = Math.max(goal.bend, 0.7);
+    }
+    const stretch = awake && !!i.stretching && goal.glyph < 0.5;
+    this.reach.v += ((stretch ? 1 : 0) - this.reach.a) * 70 * dt - this.reach.v * 11 * dt;
+    this.reach.a += this.reach.v * dt;
+    if (stretch) {                                           // a big stretch, side to side
+      goal.tilt += Math.sin(t * 1.2) * 7;
+      goal.headY -= 8;
+      goal.lid = Math.max(goal.lid, 0.35);
+      goal.perk = goal.perkR = 22;
     }
     if (awake) {
       if (t > this.nextGaze) {
@@ -238,7 +250,9 @@ export class Rig {
       const x = m * (SHOULDER.x + ARM.upper * Math.sin(a * rad) + (ARM.fore + 8) * Math.sin(b * rad));
       const drift = this.still ? 0 : Math.sin(t * 2.1 + (m > 0 ? 1.7 : 0)) * 2.5;
       const yy = SHOULDER.y + ARM.upper * Math.cos(a * rad) + (ARM.fore + 8) * Math.cos(b * rad) + drift;
-      this.set("hand" + side, "transform", `translate(${f(x)} ${f(yy)}) rotate(${f(-m * b)})${m > 0 ? " scale(-1 1)" : ""}`);
+      const r = this.reach.a, lean = Math.sin(t * 1.2) * 26;      // up over his head, leaning with him
+      const hx = x + (m * 132 + lean - x) * r, hy = yy + (-505 + m * lean * 0.3 - yy) * r;
+      this.set("hand" + side, "transform", `translate(${f(hx)} ${f(hy)}) rotate(${f(-m * b * (1 - r) + m * 160 * r)})${m > 0 ? " scale(-1 1)" : ""}`);
     }
 
     // the end of his scarf swings behind his movements

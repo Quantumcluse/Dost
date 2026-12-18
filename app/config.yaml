@@ -44,6 +44,14 @@ presence:
   quiet_from: 23               # no talking on his own from 23:00 ...
   quiet_to: 7                  # ... until 07:00
 
+wellbeing:                     # looking after you while you work
+  nudges: true                 # suggests a stretch or water after a long time without a break
+  sit_min: 90                  # after this many minutes at the laptop
+  break_min: 5                 # this long without a key or the mouse counts as a break
+  late_night: true             # suggests bed when you're still at it deep in the night
+  night_from: 1                # from 01:00 ...
+  night_to: 5                  # ... to 05:00, with the light on
+
 led:
   "off":  [0, 0, 0]          # quoted: plain off means false in YAML
   green:  [0, 200, 0]
