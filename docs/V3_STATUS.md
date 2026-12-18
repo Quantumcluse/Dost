@@ -46,9 +46,10 @@ him in a small world of his own, under a layer of glass.
 - **His world** is a horizon, not a room. The sun crosses the sky with the real hour and is the
   moon at night. The weather outside is in his sky (clouds, rain, snow, fog). When the light
   sensor says your room is dark, it's night in his world; a lit room in the evening is a lamp.
-  While a song plays, its cover rises behind him like a sun, the arc around it is how far the
-  song has got, and its colours mix into the sky of that hour (only if the cover can be read;
-  nothing is made up). While he listens, rings spread over the floor. A timer or focus session is
+  While a song plays, a sticker above his head shows the cover, the song and the artist, like a
+  music sticker in a story, and opens Music when pressed (on small windows it gives way to his
+  words and to panes; the dock still shows the song). The song's colours mix into the sky of
+  that hour (only if the cover can be read; nothing is made up). While he listens, rings spread over the floor. A timer or focus session is
   a ring of light around his feet that runs out; in a focus session the clouds go and the light
   dims a little. Two tones follow: light (day) and deep (dusk, night, dark room).
 - **The dock** at his feet: Music, Room, Memory and Focus, each a labelled button that shows how
@@ -63,9 +64,10 @@ him in a small world of his own, under a layer of glass.
 - **Glass** in three weights: regular for panes, the dock and the top buttons, clear for the talk
   line and his words, and plain fills inside a pane. In Edge and the window, the rim of the glass
   bends what is behind it like a thick lens, and the pointer is a light that the rims catch; far
-  things (sun, album, clouds, stars) shift a little against it. "Less transparency" in Settings,
+  things (sun, clouds, stars) shift a little against it. "Less transparency" in Settings,
   or the Windows setting, makes everything solid.
-- **Type**: Geist for the interface, Fraunces (soft) only for what Dost says: his speech bubble,
+- **Type**: Geist for the interface, in light weights (regular for reading, medium for labels,
+  semibold only for titles), Fraunces (soft, light) only for what Dost says: his speech bubble,
   his sentences in the panes, and his diary.
 - Small windows (under 860 px): Dost on top, the talk line and the dock below him, panes as
   sheets from the bottom.

@@ -97,15 +97,22 @@ test("stands still when Windows asks for less movement", async ({ page }) => {
   await expect(page.locator("[data-part=browR]").first()).toHaveAttribute("opacity", "1.00");
 });
 
-test("the song's cover rises behind him and tints his world, when it can be read", async ({ page }) => {
+test("the song is a sticker above him with its cover, and its colours tint his world", async ({ page }) => {
   const cover = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='#e0245e'/></svg>");
   await openWith(page, { ...playing, music: { ...playing.music!, image: cover } });
   await expect(page.locator(".app")).toHaveAttribute("data-cover", "");
-  await expect(page.locator(".world .album img")).toHaveAttribute("src", cover);
-  await expect(page.locator(".song-arc")).toHaveCount(1);
+  const sticker = page.getByRole("button", { name: "Now playing: Blinding Lights by The Weeknd. Open Music" });
+  await expect(sticker.locator(".np-art")).toHaveAttribute("src", cover);
+  await expect(sticker).toContainText("Blinding Lights");
+  await expect(sticker).toContainText("The Weeknd");
+  const [s, face] = [(await sticker.boundingBox())!, (await page.locator(".figure .visor").boundingBox())!];
+  expect(s.y + s.height, "above his face").toBeLessThan(face.y);
+  await sticker.click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Music");
+  await expect(sticker).toHaveCSS("opacity", "0");                      // the pane says the same
   await show(page, calm);
   await expect(page.locator(".app")).not.toHaveAttribute("data-cover", "");
-  await expect(page.locator(".world .album")).toHaveCount(0);
+  await expect(page.locator(".now-playing")).toHaveCount(0);
 });
 
 test("the glass bends the light at its rim in Edge", async ({ page }) => {
@@ -127,7 +134,7 @@ const box = async (page: Page, s: string) => (await page.locator(s).first().boun
 for (const [width, height] of [[1920, 1080], [1280, 800], [1024, 640], [900, 700], [800, 900], [420, 800]])
   test(`nothing is cut off or overlapping at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await openWith(page, { text: "A fairly long sentence that Dost might say about the weather, because weather is never simple." });
+    await openWith(page, { ...playing, text: "A fairly long sentence that Dost might say about the weather, because weather is never simple." });
     await page.waitForTimeout(800);
     await shot(page, `size_${width}`);
     for (const s of [".bubble", ".talk", ".pet", ".brand", ".system", ".dock"]) inside(await box(page, s), width, height, s);
@@ -136,6 +143,12 @@ for (const [width, height] of [[1920, 1080], [1280, 800], [1024, 640], [900, 700
     expect(apart(bubble, face), "the bubble keeps clear of his face").toBe(true);
     expect(apart(dock, head), "the dock keeps clear of his head").toBe(true);
     expect(apart(system, head) && apart(brand, head), "the top keeps clear of his head").toBe(true);
+    const sticker = page.locator(".now-playing");                     // the song, when there is room for it
+    if (await sticker.isVisible()) {
+      const s = (await sticker.boundingBox())!;
+      inside(s, width, height, ".now-playing");
+      expect(apart(s, bubble) && apart(s, brand) && apart(s, system) && apart(s, face), "the song keeps clear of his words, the top and his face").toBe(true);
+    } else expect(width, "the song only gives way on small windows").toBeLessThanOrEqual(860);
   });
 
 test("an open pane never covers him", async ({ page }) => {

@@ -25,23 +25,6 @@
   background: radial-gradient(circle, #f4f6ff 0 24%, rgb(220 228 255 / .32) 30%, transparent 68%); }
 .sun[data-hidden=true] { opacity: 0; }
 
-/* a song plays: the cover takes the place of the sun, right behind him, and turns like a record */
-.album { --d: calc(var(--u) * 520);
-  width: var(--d); height: var(--d); left: calc(var(--cx) - var(--d) / 2); top: calc(var(--floor) - var(--u) * 330 - var(--d) / 2);
-  border-radius: 50%; overflow: hidden; opacity: .9;
-  box-shadow: 0 0 0 calc(var(--u) * 14) rgb(255 255 255 / .08), 0 0 calc(var(--u) * 160) color-mix(in oklab, var(--cover-a, #fff) 70%, transparent);
-  animation: album-in 1.6s var(--ease) both, turn 60s linear infinite;
-  transition: left .9s var(--ease); }
-.album img { width: 100%; height: 100%; object-fit: cover; filter: saturate(1.15); }
-.album::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
-  background: radial-gradient(circle, transparent 0 9%, rgb(0 0 0 / .35) 9.5% 10.5%, transparent 11% 60%, rgb(0 0 0 / .18) 100%),
-    repeating-radial-gradient(circle, rgb(255 255 255 / .05) 0 1px, transparent 1px 7px); }
-.song-arc { --d: calc(var(--u) * 600); width: var(--d); height: var(--d); left: calc(var(--cx) - var(--d) / 2); top: calc(var(--floor) - var(--u) * 330 - var(--d) / 2);
-  overflow: visible; animation: album-in 1.6s var(--ease) both; transition: left .9s var(--ease); }
-.arc-track { fill: none; stroke: rgb(255 255 255 / .18); stroke-width: 1; }
-.arc-done { fill: none; stroke: rgb(255 255 255 / .85); stroke-width: 1.6; stroke-linecap: round; filter: drop-shadow(0 0 3px #fff); transition: stroke-dasharray 1s linear; }
-@keyframes album-in { from { opacity: 0; scale: .6; } }
-@keyframes turn { to { rotate: 1turn; } }
 
 .clouds { inset: 0 0 calc(100% - var(--horizon-y)) 0; }
 .clouds i { position: absolute; width: 46vw; height: 16vh; border-radius: 50%; --c: rgb(255 255 255 / .5);
@@ -93,7 +76,7 @@
 @keyframes ripple { 0% { opacity: .7; scale: .6; } 100% { opacity: 0; scale: 1.9; } }
 .ring-track { fill: none; stroke: var(--ink); stroke-opacity: .1; stroke-width: 1.5; }
 .ring-left { fill: none; stroke: var(--signal); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dasharray 1s linear; filter: drop-shadow(0 0 6px var(--signal)); }
-.ring-time { font: 600 15px var(--ui); fill: var(--ink-2); text-anchor: middle; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.ring-time { font: 500 15px var(--ui); fill: var(--ink-2); text-anchor: middle; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 
 /* specks of light drifting up, slowly */
 .motes { inset: 0; }
@@ -109,11 +92,10 @@
 .app[data-link=lost] .world * { animation-play-state: paused !important; }
 
 /* depth: the far things move a little against the pointer, the near ones don't */
-.sun, .album, .song-arc { translate: calc(var(--mx, 0) * -12px) calc(var(--my, 0) * -7px); }
+.sun { translate: calc(var(--mx, 0) * -12px) calc(var(--my, 0) * -7px); }
 .clouds { translate: calc(var(--mx, 0) * -20px) calc(var(--my, 0) * -8px); }
 .stars { translate: calc(var(--mx, 0) * -5px) calc(var(--my, 0) * -3px); }
 .sun { transition: left 60s linear, top 60s linear, opacity 2s, background 2.4s, translate .6s var(--ease); }
-.album, .song-arc { transition: left .9s var(--ease), translate .6s var(--ease); }
 .clouds, .stars { transition: translate .6s var(--ease); }
 
 /* a focus session: his world grows quiet. The light dims a little and the specks stop. */

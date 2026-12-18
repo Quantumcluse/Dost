@@ -6,7 +6,7 @@ export function Help() {
       <p className="lead">Talk to him on the line at his feet: just start typing, or press the microphone and speak. On the desk, touch his pad and he listens. Touching him while he talks makes him stop and listen.</p>
       <Section title="His world">
         <p>Everything around him is real. The sun crosses his sky with the time of day and is the moon at night. The weather outside drifts and falls there. When his light sensor says your room is dark, it's night in his world too, and a lit room in the evening glows like a lamp.</p>
-        <p>While a song plays, its cover rises behind him like a sun and its colours tint the sky; the arc around it is how far the song has got. While he listens, rings spread over the floor. A timer is a ring of light around him that runs out with the time.</p>
+        <p>While a song plays, a small sticker above his head shows its cover and name (press it for Music), and the song's colours tint the sky. While he listens, rings spread over the floor. A timer is a ring of light around him that runs out with the time.</p>
       </Section>
       <Section title="Finding things">
         <p>The bar at his feet opens Music, Room, Memory and Focus; each shows how it is right now. Device, Settings and Help are at the top. What you open appears beside him, and Esc or Back closes it. Move the pointer onto his head and he leans in; click to pat him.</p>

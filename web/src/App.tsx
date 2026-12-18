@@ -14,6 +14,7 @@ import { useLive } from "./live/store";
 import { useSky, World } from "./scene/World";
 import { useCover } from "./ui/cover";
 import { Dock } from "./ui/Dock";
+import { NowPlaying } from "./ui/NowPlaying";
 import { statusLine } from "./ui/format";
 import { useAction, useLoad, useTick } from "./ui/hooks";
 import { useLiquid, usePointerLight } from "./ui/liquid";
@@ -83,7 +84,7 @@ export function App() {
     <div ref={root} className="app" data-tone={sky.tone} data-sky={sky.part} data-light={sky.light} data-weather={sky.kind ?? undefined}
       data-link={lost ? "lost" : undefined} data-pane={pane ?? undefined} data-side={pane ? PANES[pane].side : undefined}
       data-cover={cover ? "" : undefined} data-activity={activity} data-focus={focus || undefined} data-solid={solid || undefined} style={style}>
-      <World sky={sky} cover={cover ? music : null} />
+      <World sky={sky} />
       <header className="top">
         <div className="brand">
           <p className="wordmark" aria-hidden="true">dost</p>
@@ -99,6 +100,7 @@ export function App() {
             <Dost onPet={() => run(() => post("/device/pet"))} />
           </svg>
         </div>
+        <NowPlaying onOpen={() => open("music")} />
         <Bubble error={error} />
         <Dock open={pane} onOpen={open} busy={busy} onSay={tell} run={run} />
       </main>

@@ -40,7 +40,7 @@ const starLayer = (odd: boolean) => STARS.filter((_, i) => i % 2 === Number(odd)
 const STAR_LAYERS = [starLayer(false), starLayer(true)];
 const MOTES = Array.from({ length: 9 }, (_, i) => ({ x: 18 + ((i * 37) % 64), d: (i * 2.3) % 14, t: 16 + ((i * 5) % 9) }));
 
-export const World = memo(function World({ sky, cover }: { sky: Sky; cover: string | null }) {
+export const World = memo(function World({ sky }: { sky: Sky }) {
   const playing = useLive((l) => l.link === "on" && !!l.state?.music.playing);   // specks of light dance only with a song: alone they cost the page 60 frames a second
   const night = sky.sun.moon || sky.light === "dark";
   const clear = !sky.kind || sky.kind === "clear";
@@ -50,9 +50,7 @@ export const World = memo(function World({ sky, cover }: { sky: Sky; cover: stri
       {night && (clear || sky.kind === "clouds") && (
         <div className="stars">{STAR_LAYERS.map((l, i) => <i key={i} style={{ backgroundImage: l }} />)}</div>
       )}
-      <div className="sun" data-moon={sky.sun.moon} data-hidden={!!cover || (!clear && sky.kind !== "clouds")} />
-      {cover && <div className="album"><img src={cover} alt="" /></div>}
-      {cover && <SongArc />}
+      <div className="sun" data-moon={sky.sun.moon} data-hidden={!clear && sky.kind !== "clouds"} />
       {sky.kind && sky.kind !== "clear" && <div className="clouds" data-kind={sky.kind}><i /><i /><i /><i /></div>}
       <div className="floor"><i className="sheen" /></div>
       <div className="horizon" />
@@ -84,20 +82,6 @@ function FloorMarks() {
         <path className="ring-left" d={ring} pathLength={1} strokeDasharray={`${part.toFixed(4)} 1`} />
         <text className="ring-time" x="0" y={RY + 26}>{timer.kind === "focus" ? "Focus" : "Timer"} · {countdown(left)}</text>
       </>}
-    </svg>
-  );
-}
-
-/** How far the song has got, as an arc of light around the cover behind him. */
-function SongArc() {
-  const m = useLive((l) => l.state?.music);
-  const now = useTick(!!m?.playing, 1000);
-  if (!m || m.progress_ms === null || !m.duration_ms) return null;
-  const at = Math.min(m.duration_ms, m.progress_ms + (m.playing && m.at ? Math.max(0, now - m.at * 1000) : 0));
-  return (
-    <svg className="song-arc" viewBox="-110 -110 220 220">
-      <circle className="arc-track" r="104" />
-      <circle className="arc-done" r="104" pathLength={1} strokeDasharray={`${(at / m.duration_ms).toFixed(4)} 1`} transform="rotate(-90)" />
     </svg>
   );
 }
