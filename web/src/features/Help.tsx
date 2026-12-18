@@ -6,7 +6,7 @@ export function Help() {
       <p className="lead">Talk to him on the line at his feet: just start typing, or press the microphone and speak. On the desk, touch his pad and he listens. Touching him while he talks makes him stop and listen.</p>
       <Section title="His world">
         <p>Everything around him is real. The sun crosses his sky with the time of day and is the moon at night. The weather outside drifts and falls there. When his light sensor says your room is dark, it's night in his world too, and a lit room in the evening glows like a lamp.</p>
-        <p>Small stickers above his head show what is going on: the song he is listening to (its colours tint the sky), a day you count down to, or rain and snow outside. Press one to open it. When rain starts, he tells you. While he listens, rings spread over the floor. A timer is a ring of light around him that runs out with the time. While you focus he wears his glasses, and in a long session he may nod off for a moment. Afterwards he tells you how much you focused today and this week; Focus shows the last seven days.</p>
+        <p>While a song plays he bobs to its beat, which he hears from the laptop's sound; with no clear beat he sways slowly. Small stickers above his head show what is going on: the song he is listening to (its colours tint the sky), a day you count down to, or rain and snow outside. Press one to open it. When rain starts, he tells you. While he listens, rings spread over the floor. A timer is a ring of light around him that runs out with the time. While you focus he wears his glasses, and in a long session he may nod off for a moment. Afterwards he tells you how much you focused today and this week; Focus shows the last seven days.</p>
         <p>After a long time at the laptop without a break he suggests a stretch, and does it with you, or a glass of water. Deep in the night, with the light still on, he suggests bed. He only knows whether a key or the mouse was used lately, never what you do. Settings, Looking after you turns these off.</p>
       </Section>
       <Section title="Finding things">
@@ -32,7 +32,7 @@ export function Help() {
           <li><b>Hard to read:</b> turn on "Less transparency" in Settings.</li>
         </ul>
       </Section>
-      <Section title="Privacy"><p>Your voice is turned into text on this laptop and the recording isn't kept. What you tell him about you is kept only on this laptop; Memory, About you shows it and takes it back. The internet is used only for the weather, for Spotify and its covers, and once to download models.</p></Section>
+      <Section title="Privacy"><p>Your voice is turned into text on this laptop and the recording isn't kept. While a song plays he listens to this laptop's own sound to find the beat and bob to it; it is only analysed in memory, never kept or sent, and Settings turns it off. What you tell him about you is kept only on this laptop; Memory, About you shows it and takes it back. The internet is used only for the weather, for Spotify and its covers, and once to download models.</p></Section>
     </>
   );
 }

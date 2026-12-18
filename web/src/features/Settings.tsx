@@ -90,6 +90,7 @@ export function Settings() {
       <Section title="Spotify">
         <SpotifyAccountForm />
         <Switch id="spotify.open_player" label="Open Spotify when it's closed" c={c} />
+        <Switch id="dance.to_the_beat" label="Dance to the beat" note="Hears the song's beat from this laptop's sound, in memory only" c={c} />
       </Section>
       <Section title="Room">
         <p className="quiet">{light === null ? "No light reading now." : `The light is ${light} now.`} Higher is brighter.</p>

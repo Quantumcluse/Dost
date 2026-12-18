@@ -1318,6 +1318,29 @@
     ],
     "title": "Analytics"
    },
+   "Beat": {
+    "properties": {
+     "bpm": {
+      "type": "number",
+      "title": "Bpm"
+     },
+     "at": {
+      "type": "number",
+      "title": "At"
+     },
+     "confidence": {
+      "type": "number",
+      "title": "Confidence"
+     }
+    },
+    "type": "object",
+    "required": [
+     "bpm",
+     "at",
+     "confidence"
+    ],
+    "title": "Beat"
+   },
    "Body_infer_audio_infer_audio_post": {
     "properties": {
      "file": {
@@ -2903,6 +2926,16 @@
         "type": "null"
        }
       ]
+     },
+     "beat": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Beat"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -2932,7 +2965,8 @@
      "voice_on",
      "soon",
      "outside",
-     "game"
+     "game",
+     "beat"
     ],
     "title": "State"
    },

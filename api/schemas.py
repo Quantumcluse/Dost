@@ -91,6 +91,12 @@ class Game(BaseModel):
     last: Throw | None
 
 
+class Beat(BaseModel):
+    bpm: float
+    at: float           # time.time() of one beat; the others fall every 60/bpm seconds from it
+    confidence: float
+
+
 class FocusDay(BaseModel):
     day: str            # YYYY-MM-DD
     seconds: int
@@ -162,6 +168,7 @@ class State(BaseModel):
     soon: Soon | None
     outside: Weather | None     # looked at every few minutes; None until the first look
     game: Game | None
+    beat: Beat | None   # heard from the laptop's sound while a song plays; None: no clear beat
 
 
 class Interaction(BaseModel):

@@ -9,7 +9,7 @@ export const calm: State = {
   asleep: false, joke_waiting: false, music_playing: false, music_track: null, activity: "idle", layer: "rest", listen_until: null, speech: null,
   music: { playing: false, track: null, artist: null, image: null, device: null, uri: null, progress_ms: null, duration_ms: null, at: null, connected: false, configured: false, account: null },
   timer: null, device: { connected: true, simulator: false, port: "COM3", firmware: "3.0.0", proto: 2, last_ack_ms: 31, last_touch: null },
-  sensors: { temp: ok(24.3), hum: ok(45), light: ok(860), dark: false }, problems: [], voice_on: true, soon: null, outside: null, game: null,
+  sensors: { temp: ok(24.3), hum: ok(45), light: ok(860), dark: false }, problems: [], voice_on: true, soon: null, outside: null, game: null, beat: null,
 };
 
 export const playing: Partial<State> = {

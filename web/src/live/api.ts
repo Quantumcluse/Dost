@@ -666,6 +666,15 @@ export interface components {
             /** By Day */
             by_day: components["schemas"]["Count"][];
         };
+        /** Beat */
+        Beat: {
+            /** Bpm */
+            bpm: number;
+            /** At */
+            at: number;
+            /** Confidence */
+            confidence: number;
+        };
         /** Body_infer_audio_infer_audio_post */
         Body_infer_audio_infer_audio_post: {
             /**
@@ -1141,6 +1150,7 @@ export interface components {
             soon: components["schemas"]["Soon"] | null;
             outside: components["schemas"]["Weather"] | null;
             game: components["schemas"]["Game"] | null;
+            beat: components["schemas"]["Beat"] | null;
         };
         /** TextIn */
         TextIn: {

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from app import (db, events, fusion, games, idle, intent, jokes, lines, link, memory, presence, settings,
+from app import (beat, db, events, fusion, games, idle, intent, jokes, lines, link, memory, presence, settings,
                  simulator, spotify, stt, timers, weather, wellbeing)
 from app.companion import Companion, Layer
 from app.voice import Voice
@@ -149,6 +149,7 @@ class Core:
         self.memory = memory.Memory(self.db)
         self.wellbeing = wellbeing.Wellbeing()
         self.game: games.Game | None = None
+        self.beat = beat.Listener(lambda b: self._publish(), self._wants_beat)
         self._days_checked = 0.0
         self.outside: dict | None = None    # the weather, looked at every few minutes
         self._outside_at = time.monotonic() - cfg["weather"]["watch_min"] * 60 + FIRST_WEATHER_S
@@ -188,12 +189,14 @@ class Core:
         self._tick_thread = threading.Thread(target=self._tick_loop, name="dost-tick", daemon=True)
         self._tick_thread.start()
         threading.Thread(target=self._music_loop, name="dost-music", daemon=True).start()
+        self.beat.start()
         self.voice.prepare([(line, STYLES.get(rule, "answer")) for rule, line in self.lines.fixed()]
                            + [(j["q"], "joke") for j in self.jokes.jokes]
                            + [(j["a"], "punchline") for j in self.jokes.jokes])
 
     def stop(self):
         self._stop.set()
+        self.beat.stop()
         self.hub.close()
         self.voice.close()
         if self._tick_thread:
@@ -1156,6 +1159,12 @@ class Core:
             except Exception:  # noqa: BLE001 - never stop the loop
                 log.exception("tick failed")
 
+    def _wants_beat(self) -> str:
+        """Listening for the beat only while a song plays, and not while he talks."""
+        if not (self.cfg["dance"]["to_the_beat"] and self.music_playing) or self._stop.is_set():
+            return "off"
+        return "pause" if self.voice.busy else "listen"
+
     def _music_loop(self):
         """On its own thread: Spotify and the weather can take seconds to answer."""
         while not self._stop.wait(0.25):
@@ -1256,4 +1265,5 @@ class Core:
                 "soon": self.memory.soon(),
                 "outside": self.outside,
                 "game": self.game.as_dict() if self.game else None,
+                "beat": self.beat.beat if self.music_playing else None,
             }

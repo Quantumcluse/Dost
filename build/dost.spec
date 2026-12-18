@@ -51,6 +51,7 @@ a = Analysis(
         "faster_whisper",
         "ctranslate2",
         "uvicorn.logging",
+        "soundcard",                    # imported inside the beat thread (app/beat.py)
         *(["phonemizer.backend.espeak.wrapper", "espeakng_loader"] if extra else []),
     ],
     excludes=["streamlit", "pytest"],   # the dashboard runs on its own

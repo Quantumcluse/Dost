@@ -32,6 +32,8 @@ export type RigInput = {
   listening: boolean;
   /** Where the interface would like him to look, if anywhere. */
   attend?: Attention;
+  /** The beat of the song, heard by the program; without it he sways slowly, the same for every song. */
+  beat?: { bpm: number; at: number } | null;
   /** He suggested a stretch: he does it too, arms up. */
   stretching?: boolean;
 };
@@ -154,7 +156,7 @@ export class Rig {
     // springs of their own: the whole body after a hop, and the end of the scarf
     this.hop.v += (-260 * this.hop.y - 16 * this.hop.v) * dt;
     this.hop.y += this.hop.v * dt;
-    const swing = Math.sin((t * 2 * Math.PI) / SWAY_S) * this.sway;
+    const swing = Math.sin(this.swayAngle(t, i)) * this.sway;
     const want = -this.now.tilt * 0.6 - this.now.lean * 1.5 - swing * 14 + this.hop.v * 0.05 + this.speed.headX * 0.08 + Math.sin(t * 1.3) * 2.5;
     this.tail.v += (90 * (want - this.tail.a) - 7 * this.tail.v) * dt;
     this.tail.a += this.tail.v * dt;
@@ -165,6 +167,13 @@ export class Rig {
     this.draw(i, t, blink);
   }
 
+  /** Where in his sway he is: one swing every two beats, so his head bobs on each beat. */
+  private swayAngle(t: number, i: RigInput) {
+    const b = i.beat;
+    if (b && i.music && b.bpm > 0) return Math.PI * ((Date.now() / 1000 - b.at) * b.bpm) / 60;
+    return (t * 2 * Math.PI) / SWAY_S;
+  }
+
   private set(part: string, name: string, value: string | number) {
     const e = this.part[part], v = String(value);
     if (e && e.getAttribute(name) !== v) e.setAttribute(name, v);
@@ -173,8 +182,9 @@ export class Rig {
   private draw(i: RigInput, t: number, blink: number) {
     const p = this.now, f = (n: number) => n.toFixed(2);
     const breath = this.still ? 0 : Math.sin((t * 2 * Math.PI) / (i.asleep ? 5.2 : 3.8)) * (i.asleep ? 1.5 : 1);
-    const beat = Math.sin((t * 2 * Math.PI) / SWAY_S) * this.sway;
-    const bob = Math.abs(Math.cos((t * 2 * Math.PI) / SWAY_S)) * this.sway;
+    const angle = this.swayAngle(t, i), onBeat = i.beat && i.music ? 1.35 : 1;
+    const beat = Math.sin(angle) * this.sway;
+    const bob = Math.pow(Math.abs(Math.cos(angle)), onBeat > 1 ? 3 : 1) * this.sway * onBeat;   // a sharper nod on a real beat
 
     const heard = i.speech ? mouthAt(i.speech.event.loudness, i.speech.event.step_ms, performance.now() - i.speech.at) : 0;
     this.voice += (heard - this.voice) * (this.still ? 1 : 0.5);
@@ -241,7 +251,7 @@ export class Rig {
     this.set("cheeks", "opacity", f(Math.max(0, p.cheeks * 0.55)));
 
     // his hands float where the hands of short arms would be, so every gesture of the faces still reads
-    const tap = this.sway * Math.max(0, Math.sin((t * 4 * Math.PI) / SWAY_S)) * 7, talk = v * 9;
+    const tap = this.sway * Math.max(0, Math.sin(angle * 2)) * 7, talk = v * 9;
     const wait = i.asleep ? 0 : breath * 0.8;
     const giggle = laugh * 40;
     const rad = Math.PI / 180;
