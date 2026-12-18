@@ -37,6 +37,12 @@ class TimerIn(BaseModel):
     kind: Literal["timer", "focus"] = "timer"
 
 
+class GameIn(BaseModel):
+    action: Literal["start", "tap", "choose", "stop"]
+    kind: Literal["reaction", "rps"] | None = None
+    hand: Literal["rock", "paper", "scissors"] | None = None
+
+
 class DateIn(BaseModel):
     label: str = Field(min_length=1, max_length=60)
     day: dt.date
@@ -172,6 +178,16 @@ def add_routes(app: FastAPI, core) -> None:
     def stop_timer():
         core.set_timer(0)
         return {}
+
+    @r.post("/game", response_model=s.State)
+    def game(body: GameIn):
+        """Starts a game, taps, chooses a hand or stops. The tap is timed when it arrives here."""
+        if body.action == "start" and body.kind is None:
+            raise HTTPException(422, "say which game: reaction or rps")
+        if body.action == "choose" and body.hand is None:
+            raise HTTPException(422, "say which hand: rock, paper or scissors")
+        core.play(body.action, body.kind or body.hand or "")
+        return core.state()
 
     @r.get("/focus", response_model=s.Focus)
     def focus():

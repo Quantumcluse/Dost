@@ -46,6 +46,7 @@ const ICONS = {
   sleep: "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z",
   undo: "M4 9h11a5 5 0 0 1 0 10H8M8 5L4 9l4 4",
   plus: "M12 5v14M5 12h14",
+  game: "M7 8h10a5 5 0 0 1 4.6 7l-.4 1a2.6 2.6 0 0 1-4.4.6L15 15H9l-1.8 1.6a2.6 2.6 0 0 1-4.4-.6l-.4-1A5 5 0 0 1 7 8ZM8 10.5v3M6.5 12h3M15.5 11h.01M17.5 13h.01",
   download: "M12 4v11M7 10l5 5 5-5M5 20h14",
 };
 export type IconName = keyof typeof ICONS;

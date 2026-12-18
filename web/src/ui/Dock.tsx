@@ -21,6 +21,7 @@ export function Dock({ open, onOpen, busy, onSay, run }: Opener & { busy: boolea
       <Side>
         <MusicItem open={open} onOpen={onOpen} />
         <RoomItem open={open} onOpen={onOpen} />
+        <PlayItem open={open} onOpen={onOpen} />
       </Side>
       <Talk busy={busy} onSay={onSay} run={run} />
       <Side>
@@ -78,6 +79,13 @@ function RoomItem(o: Opener) {
       {t !== null ? <b className="item-number">{t.toFixed(0)}°</b> : <Icon name="room" />}
     </Item>
   );
+}
+
+function PlayItem(o: Opener) {
+  const g = useLive((l) => (l.link === "on" ? l.state?.game ?? null : null));
+  const score = g?.kind === "rps" ? `${g.you}–${g.me}` : g?.best_ms != null ? `${g.best_ms} ms` : null;
+  const glance = !g ? "a little game with him" : g.kind === "rps" ? `rock, paper, scissors, you ${g.you}, Dost ${g.me}` : "the reaction game";
+  return <Item id="play" name="Play" label={score ?? "Play"} glance={glance} live={!!g} {...o}><Icon name="game" /></Item>;
 }
 
 function MemoryItem(o: Opener) {

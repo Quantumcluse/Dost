@@ -5,6 +5,7 @@ import { Dost, reducedMotion, VIEW } from "./avatar/Dost";
 import { Device } from "./features/Device";
 import { Help } from "./features/Help";
 import { Memory, showAboutYouNext } from "./features/Memory";
+import { Play } from "./features/Play";
 import { Music } from "./features/Music";
 import { Room } from "./features/Room";
 import { Settings } from "./features/Settings";
@@ -113,6 +114,7 @@ export function App() {
           {!lost && pane === "room" && <Room weather={weather} weatherError={weather ? null : loaded.error} />}
           {!lost && pane === "music" && <Music onSettings={() => open("settings")} />}
           {!lost && pane === "time" && <Time />}
+          {!lost && pane === "play" && <Play />}
           {!lost && pane === "memory" && <Memory onSay={tell} />}
           {!lost && pane === "device" && <Device />}
           {!lost && pane === "settings" && <Settings />}

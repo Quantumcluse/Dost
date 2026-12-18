@@ -18,6 +18,7 @@ export function Help() {
           <li><b>Feelings:</b> "I'm tired", "Be angry"</li><li><b>Jokes:</b> "Tell me a joke", then "Why?"</li>
           <li><b>Music:</b> "Play Blinding Lights", "Pause", "Next song", "Play my favourite song"</li>
           <li><b>About you:</b> "My name is Hadi", "My favourite song is…", "I love biryani", "What do you know about me?", "Forget my name"</li>
+          <li><b>Games:</b> "Play rock paper scissors" (then tap his pad once, twice or three times, or say "rock"), "Test my reflexes", "Stop the game"</li>
           <li><b>Dates:</b> "My exam is on 25 December", "My birthday is on 12 March", "How many days until my exam?"</li><li><b>Timers:</b> "Set a timer for 10 minutes", "Start a focus session"</li>
         </ul>
       </Section>

@@ -782,6 +782,45 @@
     }
    }
   },
+  "/game": {
+   "post": {
+    "summary": "Game",
+    "description": "Starts a game, taps, chooses a hand or stops. The tap is timed when it arrives here.",
+    "operationId": "game_game_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GameIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/State"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/focus": {
    "get": {
     "summary": "Focus",
@@ -1359,6 +1398,7 @@
        "joke",
        "timer",
        "memory",
+       "game",
        "unknown"
       ],
       "title": "Command",
@@ -1558,6 +1598,142 @@
      "finished"
     ],
     "title": "FocusDay"
+   },
+   "Game": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "reaction",
+       "rps"
+      ],
+      "title": "Kind"
+     },
+     "phase": {
+      "type": "string",
+      "title": "Phase"
+     },
+     "rounds": {
+      "type": "integer",
+      "title": "Rounds"
+     },
+     "ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ms"
+     },
+     "best_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Best Ms"
+     },
+     "you": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "You"
+     },
+     "me": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Me"
+     },
+     "last": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Throw"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "phase",
+     "rounds",
+     "ms",
+     "best_ms",
+     "you",
+     "me",
+     "last"
+    ],
+    "title": "Game"
+   },
+   "GameIn": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "start",
+       "tap",
+       "choose",
+       "stop"
+      ],
+      "title": "Action"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "reaction",
+         "rps"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "hand": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "rock",
+         "paper",
+         "scissors"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hand"
+     }
+    },
+    "type": "object",
+    "required": [
+     "action"
+    ],
+    "title": "GameIn"
    },
    "HTTPValidationError": {
     "properties": {
@@ -2717,6 +2893,16 @@
         "type": "null"
        }
       ]
+     },
+     "game": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Game"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -2745,7 +2931,8 @@
      "problems",
      "voice_on",
      "soon",
-     "outside"
+     "outside",
+     "game"
     ],
     "title": "State"
    },
@@ -2774,6 +2961,44 @@
      "text"
     ],
     "title": "TextIn"
+   },
+   "Throw": {
+    "properties": {
+     "you": {
+      "type": "string",
+      "enum": [
+       "rock",
+       "paper",
+       "scissors"
+      ],
+      "title": "You"
+     },
+     "me": {
+      "type": "string",
+      "enum": [
+       "rock",
+       "paper",
+       "scissors"
+      ],
+      "title": "Me"
+     },
+     "winner": {
+      "type": "string",
+      "enum": [
+       "you",
+       "me",
+       "draw"
+      ],
+      "title": "Winner"
+     }
+    },
+    "type": "object",
+    "required": [
+     "you",
+     "me",
+     "winner"
+    ],
+    "title": "Throw"
    },
    "TimerIn": {
     "properties": {

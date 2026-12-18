@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from app import (db, events, fusion, idle, intent, jokes, lines, link, memory, presence, settings,
+from app import (db, events, fusion, games, idle, intent, jokes, lines, link, memory, presence, settings,
                  simulator, spotify, stt, timers, weather, wellbeing)
 from app.companion import Companion, Layer
 from app.voice import Voice
@@ -38,6 +38,7 @@ AUDIO_LATE_S = 4        # a recording may arrive this long after it should have 
 QUICK_S = 0.25          # work faster than this shows no thinking face
 FIRST_WEATHER_S = 45    # the first look at the weather, after the start
 MIN_FOCUS_S = 60        # shorter focus isn't kept
+BEST_REACTION = "_best_reaction_ms"     # kept with the facts, not shown with them
 DOZE_AFTER_S = 40 * 60  # in focus sessions this long he nods off once,
 DOZE_AT = 0.6           # this far into it,
 DOZE_S = 4.0            # for this long
@@ -147,6 +148,7 @@ class Core:
 
         self.memory = memory.Memory(self.db)
         self.wellbeing = wellbeing.Wellbeing()
+        self.game: games.Game | None = None
         self._days_checked = 0.0
         self.outside: dict | None = None    # the weather, looked at every few minutes
         self._outside_at = time.monotonic() - cfg["weather"]["watch_min"] * 60 + FIRST_WEATHER_S
@@ -310,6 +312,9 @@ class Core:
 
     def _on_touch(self):
         self.last_touch = time.time()
+        if self.game:                       # during a game the pad plays, it doesn't listen
+            self.play("tap", source="pad")
+            return
         voice = self.cfg["voice"]
         log.info("pad touched, listening on the %s mic", voice["mic"])
         if voice["mic"] == "laptop":
@@ -462,6 +467,10 @@ class Core:
         t0 = t0 if t0 is not None else time.monotonic()
         self.hush()         # he stops talking when you do
         joke = None
+        move = games.parse(text, self.game.kind if self.game else None)
+        if move:
+            d = self.play(*move, source=None)
+            return self._react(d, text, source, t0, "game", 1.0, None)
         with self._think("working out what you said"):
             with self._ai_lock:
                 command, confidence, answer = intent.understand(text)
@@ -553,7 +562,9 @@ class Core:
             if self.companion.get(Layer.MANUAL):
                 self.companion.release(Layer.MANUAL)        # a command ends what was set by hand
             self.companion.release(Layer.THINKING, Layer.JOKE)
-            if decision.rule == "joke":         # the question waits for "what?" or "why?"
+            if decision.rule.startswith("game_"):     # shown by the game's own layer
+                pass
+            elif decision.rule == "joke":         # the question waits for "what?" or "why?"
                 self.companion.release(Layer.ANSWER)
                 self.companion.claim(Layer.JOKE, decision, self.cfg["jokes"]["answer_within_s"])
             else:
@@ -657,6 +668,83 @@ class Core:
             self._update()
         if self.cfg["speak"]["enabled"] and self.cfg["speak"]["chirps"]:
             self.voice.chirp("giggle")
+
+    # ----- games -----
+
+    def play(self, action: str, value: str = "", source: str | None = "window") -> fusion.Decision:
+        """action: start (value "reaction" or "rps"), tap, choose (value a hand) or stop.
+        source None: the caller logs and says it (typed or spoken words)."""
+        now = time.monotonic()
+        with self._lock:
+            g = self.game
+            if action == "start":
+                g = self.game = games.new(value)
+                if isinstance(g, games.Reaction):
+                    best = self.memory.facts.get(BEST_REACTION)
+                    g.best_ms = int(best) if best else None
+                look = g.start(now)
+            elif g is None:
+                look = games.Look("curious", "No game now", "We're not playing. Say: play rock paper scissors.")
+            elif action == "stop":
+                look = self._end_game("stopped")
+            elif action == "choose" and isinstance(g, games.Rps):
+                look = g.choose(value, now)
+            elif action == "tap":
+                look = g.tap(now)
+            else:
+                look = games.Look("curious", "Tap to play")
+        d = self._game_look(look)
+        if source is not None:
+            self._log_own(d)
+            if look.say:
+                self.hush()
+                self.say(look.say)
+        return d
+
+    def _game_look(self, look: games.Look) -> fusion.Decision:
+        kind = self.game.kind if self.game else "over"
+        d = fusion.Decision(face=look.face, text=look.text, buzz=look.buzz, led=fusion._led(self.cfg, "off"),
+                            rule=f"game_{kind}", reason=f"playing {kind}" if self.game else "the game is over",
+                            say=look.say)
+        with self._lock:
+            if self.game:
+                self.companion.release(Layer.ANSWER)        # an old answer mustn't hide the game
+                self.companion.claim(Layer.GAME, d, games.OVER_AFTER_S + 5)
+                if isinstance(self.game, games.Reaction) and self.game.best_ms is not None \
+                        and str(self.game.best_ms) != self.memory.facts.get(BEST_REACTION):
+                    self.memory.remember(BEST_REACTION, str(self.game.best_ms))
+            else:
+                self.companion.release(Layer.GAME)
+                self.companion.claim(Layer.ANSWER, d, 4)
+            self._show(force=True)
+            self._publish()
+        return d
+
+    def _end_game(self, why: str) -> games.Look:
+        """Needs _lock."""
+        g, self.game = self.game, None
+        if isinstance(g, games.Rps) and g.rounds:
+            verdict = "You won" if g.you > g.me else "I won" if g.me > g.you else "A draw"
+            return games.Look("happy", f"{verdict} {g.you}-{g.me}", f"Good game! {verdict}, {g.you} to {g.me}.")
+        if isinstance(g, games.Reaction) and g.best_ms is not None:
+            return games.Look("happy", f"Best: {g.best_ms} ms", f"Good game! Your best is {g.best_ms} milliseconds.")
+        return games.Look("neutral", "Game over", "Okay, no more games." if why == "stopped" else "")
+
+    def _check_game(self):
+        g = self.game
+        if g is None:
+            return
+        now = time.monotonic()
+        if now - g.played_at > games.OVER_AFTER_S:
+            with self._lock:
+                look = self._end_game("left")
+            self._game_look(look)
+            return
+        look = g.tick(now)
+        if look:
+            self._game_look(look)
+            if look.say:
+                self.say(look.say)
 
     # ----- timers -----
 
@@ -1047,6 +1135,7 @@ class Core:
                 self.companion.claim(Layer.REST, look)
         self._check_light()
         self._check_idle()
+        self._check_game()
         self._check_timer()
         self._check_doze()
         self._check_days()
@@ -1166,4 +1255,5 @@ class Core:
                 "voice_on": self.cfg["speak"]["enabled"],
                 "soon": self.memory.soon(),
                 "outside": self.outside,
+                "game": self.game.as_dict() if self.game else None,
             }

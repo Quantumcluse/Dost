@@ -394,6 +394,27 @@ small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2); 
 .focus-days small { font: 500 12px var(--ui); color: var(--ink-3); }
 .focus-days .today small { color: var(--ink); font-weight: 600; }
 
+/* little games */
+.game { display: grid; gap: 14px; margin-bottom: 14px; }
+.tap-pad { display: grid; place-items: center; align-content: center; gap: 6px; min-height: 190px; border-radius: 28px; border: 1px solid var(--hair);
+  background: var(--fill); color: var(--ink); cursor: pointer; touch-action: manipulation; transition: background .12s, transform .12s var(--spring); }
+.tap-pad b { font: 600 34px/1.1 var(--ui); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tap-pad small { font: 500 13px var(--ui); color: var(--ink-3); }
+.tap-pad:active { transform: scale(.98); }
+.reaction[data-phase=go] .tap-pad { background: var(--signal); color: #fff; border-color: transparent; }
+.reaction[data-phase=go] .tap-pad small { color: rgb(255 255 255 / .85); }
+.reaction[data-phase=early] .tap-pad, .reaction[data-phase=slow] .tap-pad { background: var(--fill-2); }
+.game .score { margin: 0; display: flex; gap: 22px; justify-content: center; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rps .score b { font: 600 28px var(--ui); color: var(--ink); margin-left: 6px; }
+.throw { margin: 0; display: grid; justify-items: center; gap: 4px; text-align: center; min-height: 66px; color: var(--ink-2); }
+.throw span[aria-hidden] { font-size: 34px; line-height: 1.1; }
+.hands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.hand { display: grid; justify-items: center; gap: 4px; padding: 14px 6px 12px; border-radius: 20px; border: 1px solid var(--hair);
+  color: var(--ink); font: 500 14px var(--ui); cursor: pointer; transition: transform .15s var(--spring); }
+.hand span { font-size: 32px; line-height: 1; }
+.hand:hover { transform: translateY(-2px); }
+.hand:active { transform: scale(.96); }
+
 @media (max-width: 860px) {
   .app { --fig-h: clamp(240px, 46vh, 480px); --floor: calc(196px + var(--u) * 480); --pane-w: auto; --cx: 50% !important; --dock-h: 60px; }
   .app[data-pane] { --fig-h: clamp(150px, 26vh, 240px); --floor: calc(70px + var(--u) * 480); }

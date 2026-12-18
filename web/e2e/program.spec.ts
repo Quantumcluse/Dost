@@ -145,3 +145,22 @@ test("what you tell him about you is listed, and can be taken back", async ({ pa
   await page.getByRole("button", { name: "Forget maths exam" }).click();
   await expect(page.locator(".dates")).toHaveCount(0);
 });
+
+test("both games can be played from their pane", async ({ page }) => {
+  await page.goto("/#play");
+  await page.getByRole("button", { name: "Play rock, paper, scissors" }).click();
+  await page.getByRole("button", { name: "Rock", exact: true }).click();
+  await expect(page.locator(".throw")).toContainText(/draw|win/i);
+  const g = (await state(page)).game;
+  expect(g.kind).toBe("rps");
+  expect(g.rounds).toBe(1);
+  await expect(page.getByRole("button", { name: /^Play: rock, paper, scissors, you \d, Dost \d$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Stop playing" }).click();
+  await page.getByRole("button", { name: "Play reaction" }).click();
+  await expect(page.locator(".reaction[data-phase=go]")).toBeVisible({ timeout: 8000 });
+  await page.keyboard.press("Space");
+  await expect(page.locator(".tap-pad b")).toHaveText(/^\d+ ms$/);
+  await expect(page.locator(".game .score")).toContainText("Your best:");
+  await page.getByRole("button", { name: "Stop playing" }).click();
+  await expect(page.getByRole("button", { name: "Play reaction" })).toBeVisible();
+});

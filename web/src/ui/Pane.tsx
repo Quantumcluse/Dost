@@ -9,6 +9,7 @@ import { Icon, type IconName } from "./parts";
 export const PANES = {
   music: { title: "Music", icon: "music", side: "left" },
   room: { title: "Room", icon: "room", side: "left" },
+  play: { title: "Play", icon: "game", side: "left" },
   memory: { title: "Memory", icon: "memory", side: "right" },
   time: { title: "Focus and timers", icon: "time", side: "right" },
   device: { title: "Device", icon: "device", side: "right" },

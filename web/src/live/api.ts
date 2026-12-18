@@ -398,6 +398,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/game": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Game
+         * @description Starts a game, taps, chooses a hand or stops. The tap is timed when it arrives here.
+         */
+        post: operations["game_game_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/focus": {
         parameters: {
             query?: never;
@@ -683,7 +703,7 @@ export interface components {
              * @example emotion
              * @enum {string}
              */
-            command: "weather" | "math" | "emotion" | "room_status" | "greeting" | "music" | "joke" | "timer" | "memory" | "unknown";
+            command: "weather" | "math" | "emotion" | "room_status" | "greeting" | "music" | "joke" | "timer" | "memory" | "game" | "unknown";
             reading: components["schemas"]["Reading"];
             /**
              * Confidence
@@ -743,6 +763,39 @@ export interface components {
             sessions: number;
             /** Finished */
             finished: number;
+        };
+        /** Game */
+        Game: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reaction" | "rps";
+            /** Phase */
+            phase: string;
+            /** Rounds */
+            rounds: number;
+            /** Ms */
+            ms: number | null;
+            /** Best Ms */
+            best_ms: number | null;
+            /** You */
+            you: number | null;
+            /** Me */
+            me: number | null;
+            last: components["schemas"]["Throw"] | null;
+        };
+        /** GameIn */
+        GameIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "start" | "tap" | "choose" | "stop";
+            /** Kind */
+            kind?: ("reaction" | "rps") | null;
+            /** Hand */
+            hand?: ("rock" | "paper" | "scissors") | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1087,6 +1140,7 @@ export interface components {
             voice_on: boolean;
             soon: components["schemas"]["Soon"] | null;
             outside: components["schemas"]["Weather"] | null;
+            game: components["schemas"]["Game"] | null;
         };
         /** TextIn */
         TextIn: {
@@ -1101,6 +1155,24 @@ export interface components {
              * @enum {string}
              */
             source: "api" | "dashboard";
+        };
+        /** Throw */
+        Throw: {
+            /**
+             * You
+             * @enum {string}
+             */
+            you: "rock" | "paper" | "scissors";
+            /**
+             * Me
+             * @enum {string}
+             */
+            me: "rock" | "paper" | "scissors";
+            /**
+             * Winner
+             * @enum {string}
+             */
+            winner: "you" | "me" | "draw";
         };
         /** TimerIn */
         TimerIn: {
@@ -1834,6 +1906,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+        };
+    };
+    game_game_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["State"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -74,6 +74,23 @@ class Fact(BaseModel):
     value: str
 
 
+class Throw(BaseModel):
+    you: Literal["rock", "paper", "scissors"]
+    me: Literal["rock", "paper", "scissors"]
+    winner: Literal["you", "me", "draw"]
+
+
+class Game(BaseModel):
+    kind: Literal["reaction", "rps"]
+    phase: str          # reaction: wait, go, done, early, slow; rps: choose, counting, shown
+    rounds: int
+    ms: int | None      # reaction: the last time, from "NOW!" to the tap arriving here
+    best_ms: int | None
+    you: int | None     # rps: the score
+    me: int | None
+    last: Throw | None
+
+
 class FocusDay(BaseModel):
     day: str            # YYYY-MM-DD
     seconds: int
@@ -144,6 +161,7 @@ class State(BaseModel):
     voice_on: bool
     soon: Soon | None
     outside: Weather | None     # looked at every few minutes; None until the first look
+    game: Game | None
 
 
 class Interaction(BaseModel):

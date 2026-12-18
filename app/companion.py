@@ -27,6 +27,7 @@ class Layer(IntEnum):
     WAKE = 50         # "I AM AWAKE!"
     JOKE = 60         # a joke waits for "what?"
     MANUAL = 70       # chosen in Device controls
+    GAME = 75         # a game on his face
     ANSWER = 80       # the reply to a command
     THINKING = 90     # working on it
     LISTENING = 100   # recording
