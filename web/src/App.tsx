@@ -44,6 +44,7 @@ export function App() {
   const lost = useLive((l) => l.link === "lost");
   const face = useLive((l) => (l.link === "lost" ? "offline" : l.state?.face ?? "neutral"));
   const activity = useLive((l) => (l.link === "on" ? l.state?.activity : undefined));
+  const focus = useLive((l) => l.link === "on" && l.state?.timer?.kind === "focus");
   const music = useLive((l) => (l.link === "on" && l.state?.music.playing ? l.state.music.image : null));
   const cover = useCover(music);
   const { solid } = usePrefs();
@@ -81,7 +82,7 @@ export function App() {
   return (
     <div ref={root} className="app" data-tone={sky.tone} data-sky={sky.part} data-light={sky.light} data-weather={sky.kind ?? undefined}
       data-link={lost ? "lost" : undefined} data-pane={pane ?? undefined} data-side={pane ? PANES[pane].side : undefined}
-      data-cover={cover ? "" : undefined} data-activity={activity} data-solid={solid || undefined} style={style}>
+      data-cover={cover ? "" : undefined} data-activity={activity} data-focus={focus || undefined} data-solid={solid || undefined} style={style}>
       <World sky={sky} cover={cover ? music : null} />
       <header className="top">
         <div className="brand">

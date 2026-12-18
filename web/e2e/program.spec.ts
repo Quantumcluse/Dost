@@ -13,35 +13,45 @@ test("a typed question is answered on both bodies and remembered", async ({ page
   await page.getByRole("button", { name: /^Memory/ }).click();
   await page.getByRole("radio", { name: "Conversations" }).check();
   await expect(page.locator(".entry").first()).toContainText("what is 12 times 7");
-  await expect(page.locator("[data-sat=memory]")).toHaveAttribute("aria-label", /[1-9]\d* talks? today/);
 });
 
-test("every lens opens from its satellite or button and the keyboard, and closes with Escape", async ({ page }) => {
+test("typing anywhere talks to him", async ({ page }) => {
   await page.goto("/");
-  for (const [name, title] of [[/^Room/, "Room"], [/^Timer/, "Timer"], [/^Music/, "Music"], [/^Memory/, "Memory"], [/^Device/, "Device"], [/^Settings$/, "Settings"], [/^Help$/, "Help"]] as const) {
+  await page.locator("body").click({ position: { x: 30, y: 300 } });
+  await page.keyboard.type("hello");
+  await expect(page.getByLabel("Say something to Dost")).toBeFocused();
+  await expect(page.getByLabel("Say something to Dost")).toHaveValue("hello");
+});
+
+test("every pane opens from the dock or the top with the keyboard, and closes with Escape", async ({ page }) => {
+  await page.goto("/");
+  for (const [name, title] of [[/^Room/, "Room"], [/^Focus/, "Focus and timers"], [/^Music/, "Music"], [/^Memory/, "Memory"], [/^Device/, "Device"], [/^Settings$/, "Settings"], [/^Help$/, "Help"]] as const) {
     const opener = page.getByRole("button", { name }).first();
     await opener.focus();
     await page.keyboard.press("Enter");
     await expect(heading(page)).toHaveText(title);
     await expect(heading(page)).toBeFocused();
-    await expect(page.locator(".lens .problem")).toHaveCount(0);
+    await expect(opener).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(".pane .problem")).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(page.locator(".lens")).toHaveCount(0);
+    await expect(page.locator(".pane")).toHaveCount(0);
     await expect(opener).toBeFocused();
   }
 });
 
-test("the beads on a lens go to the others, and Back goes back", async ({ page }) => {
+test("the dock goes from one pane to the next, he steps aside, and Back goes back", async ({ page }) => {
   await page.goto("/#room");
   await expect(heading(page)).toHaveText("Room");
-  await page.locator(".beads").getByRole("button", { name: "Music" }).click();
-  await expect(heading(page)).toHaveText("Music");
+  await expect(page.locator(".app")).toHaveAttribute("data-side", "left");
+  await page.getByRole("button", { name: /^Memory/ }).click();
+  await expect(heading(page)).toHaveText("Memory");
   await expect(page.locator(".app")).toHaveAttribute("data-side", "right");
   await page.goBack();
   await expect(heading(page)).toHaveText("Room");
-  await expect(page.locator(".app")).toHaveAttribute("data-side", "left");
-  await page.goto("/#talk");
-  await expect(heading(page)).toHaveText("Memory");             // the old addresses still work
+  for (const [old, title] of [["#talk", "Memory"], ["#journal", "Memory"], ["#timer", "Focus and timers"]]) {
+    await page.goto(`/${old}`);
+    await expect(heading(page)).toHaveText(title);                 // the old addresses still work
+  }
 });
 
 test("patting his head makes him happy", async ({ page }) => {
@@ -62,21 +72,22 @@ test("a face by hand, sleep and waking up", async ({ page }) => {
   await expect(page.getByRole("status")).not.toHaveText("Asleep");
 });
 
-test("a timer by words, stopped by hand", async ({ page }) => {
+test("a timer by words, shown at his feet, stopped by hand", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Say something to Dost").fill("set a timer for 10 minutes");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("timer")).toContainText(/(10:00|9:5\d)/);
+  await expect(page.locator(".ring-left")).toHaveCount(1);
   await page.getByRole("button", { name: "Stop the timer" }).click();
   await expect(page.getByRole("timer")).toHaveCount(0);
 });
 
-test("a focus session by hand, from its lens", async ({ page }) => {
+test("a focus session by hand, from its pane", async ({ page }) => {
   await page.goto("/#time");
   await page.getByRole("button", { name: "25 minutes" }).click();
-  await expect(page.locator(".lens [role=timer]")).toContainText(/(25:00|24:5\d)/);
+  await expect(page.locator(".pane [role=timer]")).toContainText(/(25:00|24:5\d)/);
   expect((await state(page)).timer.kind).toBe("focus");
-  await page.locator(".lens").getByRole("button", { name: "Stop focusing" }).click();
+  await page.locator(".pane").getByRole("button", { name: "Stop focusing" }).click();
   await expect(page.getByRole("timer")).toHaveCount(0);
 });
 
@@ -87,7 +98,7 @@ test("settings are saved, checked, and put back", async ({ page }) => {
   await expect(hello).not.toBeChecked();
   await page.getByLabel("Wakes above").fill("10");
   await page.getByLabel("Wakes above").blur();
-  await expect(page.locator(".lens .problem")).toContainText("wake-up light must not be below");
+  await expect(page.locator(".pane .problem")).toContainText("wake-up light must not be below");
   await page.reload();
   await expect(hello).not.toBeChecked();
   page.on("dialog", (d) => d.accept());

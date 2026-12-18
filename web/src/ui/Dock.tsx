@@ -37,10 +37,11 @@ function Side({ children }: { children: ReactNode }) {
   return <div ref={ref} className="dock-side glass">{children}</div>;
 }
 
-function Item({ id, open, onOpen, label, glance, children, live }: Opener & { id: PaneId; label: string; glance: string; children: ReactNode; live?: boolean }) {
+/** `name` is what it is, `label` what is written under it now, `glance` how it is now. */
+function Item({ id, open, onOpen, name, label = name, glance, children, live }: Opener & { id: PaneId; name: string; label?: string; glance: string; children: ReactNode; live?: boolean }) {
   const on = open === id;
   return (
-    <button className="item" data-opens={id} data-live={live || undefined} aria-expanded={on} aria-label={`${label}: ${glance}`} title={glance}
+    <button className="item" data-opens={id} data-live={live || undefined} aria-expanded={on} aria-label={`${name}: ${glance}`} title={glance}
       onClick={() => onOpen(on ? null : id)} onPointerEnter={(e) => look(e.currentTarget)} onFocus={(e) => look(e.currentTarget)}
       onPointerLeave={() => attend("hover", null)} onBlur={() => attend("hover", null)}
       style={{ viewTransitionName: on ? undefined : `pane-${id}` } as CSSProperties}>
@@ -61,7 +62,7 @@ function MusicItem(o: Opener) {
   const playing = !!m?.playing && !!m.track;
   const glance = !m ? "no news" : !m.connected ? "connect Spotify" : playing ? `${m.track}${m.artist ? ` by ${m.artist}` : ""}` : "nothing playing";
   return (
-    <Item id="music" label={playing ? m!.track! : "Music"} glance={glance} live={playing} {...o}>
+    <Item id="music" name="Music" label={playing ? m!.track! : "Music"} glance={glance} live={playing} {...o}>
       {playing && m?.image ? <img className="disc" src={m.image} alt="" /> : <Icon name="music" />}
     </Item>
   );
@@ -73,26 +74,26 @@ function RoomItem(o: Opener) {
   const bad = s?.temp.status === "invalid" || s?.temp.status === "missing";
   const glance = t !== null ? `${t.toFixed(1)}°${h !== null ? `, ${h.toFixed(0)}% humidity` : ""}${s?.dark === null || s?.dark === undefined ? "" : s.dark ? ", dark" : ", bright"}` : bad ? "check the temperature sensor" : "no reading";
   return (
-    <Item id="room" label="Room" glance={glance} {...o}>
+    <Item id="room" name="Room" glance={glance} {...o}>
       {t !== null ? <b className="item-number">{t.toFixed(0)}°</b> : <Icon name="room" />}
     </Item>
   );
 }
 
 function MemoryItem(o: Opener) {
-  return <Item id="memory" label="Memory" glance="his diary and everything you said" {...o}><Icon name="memory" /></Item>;
+  return <Item id="memory" name="Memory" glance="his diary and everything you said" {...o}><Icon name="memory" /></Item>;
 }
 
 const R = 15, ROUND = 2 * Math.PI * R;
 function TimeItem({ run, ...o }: Opener & { run: Run }) {
   const timer = useLive((l) => (l.link === "on" ? l.state?.timer ?? null : null));
   const now = useTick(!!timer, 500);
-  if (!timer) return <Item id="time" label="Focus" glance="start a focus session or a timer" {...o}><Icon name="time" /></Item>;
+  if (!timer) return <Item id="time" name="Focus" glance="start a focus session or a timer" {...o}><Icon name="time" /></Item>;
   const left = timer.ends_at - now / 1000, part = Math.max(0, Math.min(1, left / timer.total_s));
   const name = timer.kind === "focus" ? "Focus" : "Timer";
   return (
     <span className="item-with-stop">
-      <Item id="time" label={countdown(left)} glance={`${countdown(left)} left`} live {...o}>
+      <Item id="time" name={name} label={countdown(left)} glance={`${countdown(left)} left`} live {...o}>
         <svg className="item-ring" viewBox="-20 -20 40 40" aria-hidden="true">
           <circle className="track" r={R} /><circle className="left" r={R} strokeDasharray={`${part * ROUND} ${ROUND}`} transform="rotate(-90)" />
         </svg>

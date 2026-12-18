@@ -115,3 +115,7 @@
 .sun { transition: left 60s linear, top 60s linear, opacity 2s, background 2.4s, translate .6s var(--ease); }
 .album, .song-arc { transition: left .9s var(--ease), translate .6s var(--ease); }
 .clouds, .stars { transition: translate .6s var(--ease); }
+
+/* a focus session: his world grows quiet. The light dims a little and the specks stop. */
+.app[data-focus] .motes, .app[data-focus] .clouds { opacity: 0; transition: opacity 3s; }
+.app[data-focus] .sky, .app[data-focus] .floor { filter: saturate(.7) brightness(.94); transition: filter 3s; }
