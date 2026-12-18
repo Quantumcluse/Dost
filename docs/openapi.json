@@ -782,6 +782,25 @@
     }
    }
   },
+  "/focus": {
+   "get": {
+    "summary": "Focus",
+    "description": "How much you focused today and on each of the last 7 days.",
+    "operationId": "focus_focus_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Focus"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/memory": {
    "get": {
     "summary": "About You",
@@ -1485,6 +1504,60 @@
      "value"
     ],
     "title": "Fact"
+   },
+   "Focus": {
+    "properties": {
+     "today_s": {
+      "type": "integer",
+      "title": "Today S"
+     },
+     "week_s": {
+      "type": "integer",
+      "title": "Week S"
+     },
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/FocusDay"
+      },
+      "type": "array",
+      "title": "Days"
+     }
+    },
+    "type": "object",
+    "required": [
+     "today_s",
+     "week_s",
+     "days"
+    ],
+    "title": "Focus"
+   },
+   "FocusDay": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "title": "Day"
+     },
+     "seconds": {
+      "type": "integer",
+      "title": "Seconds"
+     },
+     "sessions": {
+      "type": "integer",
+      "title": "Sessions"
+     },
+     "finished": {
+      "type": "integer",
+      "title": "Finished"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "seconds",
+     "sessions",
+     "finished"
+    ],
+    "title": "FocusDay"
    },
    "HTTPValidationError": {
     "properties": {

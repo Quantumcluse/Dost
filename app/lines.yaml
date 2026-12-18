@@ -64,6 +64,9 @@ focus_start:
 focus_done:
   - You did it! Focus session finished.
   - And done! That was a good session. Stretch a little.
+  - Done! That's {today} of focus today, and {week} this week.
+  - Session finished. {today} today, {week} this week. Proud of you.
+  - And done! {today} of focus today. Stretch a little.
 
 welcome_back:
   - Oh, you're back!

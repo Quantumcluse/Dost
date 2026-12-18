@@ -173,6 +173,11 @@ def add_routes(app: FastAPI, core) -> None:
         core.set_timer(0)
         return {}
 
+    @r.get("/focus", response_model=s.Focus)
+    def focus():
+        """How much you focused today and on each of the last 7 days."""
+        return core.focus()
+
     # ----- what you told Dost about you -----
 
     @r.get("/memory", response_model=s.AboutYou)

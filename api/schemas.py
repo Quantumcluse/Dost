@@ -74,6 +74,19 @@ class Fact(BaseModel):
     value: str
 
 
+class FocusDay(BaseModel):
+    day: str            # YYYY-MM-DD
+    seconds: int
+    sessions: int
+    finished: int
+
+
+class Focus(BaseModel):
+    today_s: int
+    week_s: int         # the last 7 days, today too
+    days: list[FocusDay]    # the last 7 days, oldest first
+
+
 class AboutYou(BaseModel):
     facts: list[Fact]
     likes: list[str]

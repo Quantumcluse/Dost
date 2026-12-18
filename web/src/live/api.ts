@@ -398,6 +398,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/focus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Focus
+         * @description How much you focused today and on each of the last 7 days.
+         */
+        get: operations["focus_focus_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/memory": {
         parameters: {
             query?: never;
@@ -703,6 +723,26 @@ export interface components {
             label: string;
             /** Value */
             value: string;
+        };
+        /** Focus */
+        Focus: {
+            /** Today S */
+            today_s: number;
+            /** Week S */
+            week_s: number;
+            /** Days */
+            days: components["schemas"]["FocusDay"][];
+        };
+        /** FocusDay */
+        FocusDay: {
+            /** Day */
+            day: string;
+            /** Seconds */
+            seconds: number;
+            /** Sessions */
+            sessions: number;
+            /** Finished */
+            finished: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1794,6 +1834,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+        };
+    };
+    focus_focus_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Focus"];
                 };
             };
         };

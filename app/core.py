@@ -37,6 +37,10 @@ OLD_FIRMWARE_FACE = {"thinking": "neutral", "curious": "neutral", "smug": "happy
 AUDIO_LATE_S = 4        # a recording may arrive this long after it should have ended
 QUICK_S = 0.25          # work faster than this shows no thinking face
 FIRST_WEATHER_S = 45    # the first look at the weather, after the start
+MIN_FOCUS_S = 60        # shorter focus isn't kept
+DOZE_AFTER_S = 40 * 60  # in focus sessions this long he nods off once,
+DOZE_AT = 0.6           # this far into it,
+DOZE_S = 4.0            # for this long
 
 # how a line is spoken (app/voice): by rule, else by face
 STYLES = {
@@ -48,6 +52,14 @@ STYLES = {
 }
 NAMED = ("greeting", "welcome_back", "happy_birthday", "remember_name")   # lines that can use your name
 _FAVOURITE_SONG = re.compile(r"\bmy fav(?:ou?rite|e) (?:song|track)\b", re.I)
+
+
+def focus_words(minutes: int) -> str:
+    """45 -> "45 minutes", 60 -> "an hour", 150 -> "2 hours and 30 minutes"."""
+    h, m = divmod(minutes, 60)
+    hours = "" if not h else "an hour" if h == 1 else f"{h} hours"
+    mins = "" if not m else "a minute" if m == 1 else f"{m} minutes"
+    return " and ".join(p for p in (hours, mins) if p) or "no time"
 
 
 def wet(code: int) -> bool:
@@ -156,6 +168,7 @@ class Core:
 
         saved = self.db.load_timer()
         self.timer: timers.Timer | None = timers.Timer(**saved) if saved else None
+        self._dozed = False
 
         self.last_command_at = time.monotonic()
         self.last_touch: float | None = None
@@ -665,7 +678,9 @@ class Core:
     def set_timer(self, seconds: int, kind: str = "timer") -> fusion.Decision | None:
         """Starts a timer (replacing the old one); 0 seconds ends it."""
         with self._lock:
+            self._keep_focus(self.timer)
             self.timer = timers.Timer(kind, seconds, time.time() + seconds) if seconds else None
+            self._dozed = False
             self.db.save_timer(self.timer.as_dict() if self.timer else None)
             self._publish()
         if not seconds:
@@ -673,6 +688,37 @@ class Core:
         d = fusion.timer_decision("set", kind, timers.spoken(seconds), timers.short(seconds), self.cfg)
         d.say = self.lines.pick(d.rule, d.say, time=timers.spoken(seconds))
         return d
+
+    def _keep_focus(self, t: timers.Timer | None):
+        """A focus session that ends, finished or not, goes into the focus record."""
+        if t is None or t.kind != "focus":
+            return
+        now = time.time()
+        started, ended = t.ends_at - t.total_s, min(now, t.ends_at)
+        focused = round(ended - started)
+        if focused >= MIN_FOCUS_S:
+            self.db.add_focus(started, ended, t.total_s, focused, finished=now >= t.ends_at)
+
+    def focus(self) -> dict:
+        """Minutes of focus today, this week (the last 7 days) and on each of those days."""
+        days = self.db.focus_days(7)
+        return {"today_s": days[-1]["seconds"], "week_s": sum(d["seconds"] for d in days), "days": days}
+
+    def _check_doze(self):
+        """Deep into a long focus session he nods off for a moment, once, without a sound."""
+        t = self.timer
+        if t is None or t.kind != "focus" or self._dozed or t.total_s < DOZE_AFTER_S:
+            return
+        if t.left() > t.total_s * (1 - DOZE_AT):
+            return
+        with self._lock:
+            if self.companion.current().layer > Layer.REST or self.speech or self._thinking:
+                return
+            self._dozed = True
+            nod = fusion.Decision(face="sleepy", text=self._rest_look().text, buzz="none",
+                                  rule="focus_doze", reason="a long focus session")
+            self.companion.claim(Layer.IDLE, nod, DOZE_S)
+            self._log_own(nod)
 
     def start_timer(self, seconds: int, kind: str, source: str) -> dict:
         t0 = time.monotonic()
@@ -688,6 +734,13 @@ class Core:
         d = fusion.timer_decision("done", t.kind, "", "", self.cfg)
         if late > 60:       # Dost was closed when it ended
             d.reason += f", {timers.spoken(int(late))} ago"
+        if t.kind == "focus":
+            f = self.focus()
+            today, week = round(f["today_s"] / 60), round(f["week_s"] / 60)
+            d.say = self.lines.pick(d.rule, d.say, today=focus_words(today), week=focus_words(week))
+            d.reason += f"; {today} minutes of focus today, {week} this week"
+            self._own_words(d, 12, picked=True)
+            return
         self._own_words(d, 12)
 
     # ----- what Dost does on his own -----
@@ -995,6 +1048,7 @@ class Core:
         self._check_light()
         self._check_idle()
         self._check_timer()
+        self._check_doze()
         self._check_days()
         with self._lock:
             if self._sync_at is None:

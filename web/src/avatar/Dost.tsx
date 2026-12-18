@@ -64,6 +64,7 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
   fixed.current = look;
   const led = useLive((l) => (l.link === "on" ? l.state?.led?.join(",") ?? "0,0,0" : "0,0,0"));
   const lit = led !== "0,0,0";
+  const focusing = useLive((l) => !look && l.link === "on" && l.state?.timer?.kind === "focus");
 
   useEffect(() => {
     const el = root.current!;
@@ -200,6 +201,13 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
           <path className="visor-rim" d="M-104-418C-70-432-34-436 0-436C34-436 70-432 104-418" />
           <g className="screen" transform="translate(0 -322) scale(1.3)">
             <FaceParts />
+          </g>
+          <g className="glasses" data-on={focusing || undefined} aria-hidden="true">
+            <g className="glasses-in">
+              {[-1, 1].map((s) => <rect key={s} className="lens" x={s * 56 - 42} y="-370" width="84" height="66" rx="24" />)}
+              <path className="frame-bridge" d="M-16-344C-8-354 8-354 16-344" />
+              <path className="frame-arm" d="M-98-350H-142M98-350H142" />
+            </g>
           </g>
           <g data-part="headphones" opacity="0">
             <path className="band" d="M-178-318C-188-446-104-506 0-506C104-506 188-446 178-318" />

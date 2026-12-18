@@ -16,6 +16,7 @@ export type Track = S["Track"];
 export type LogLine = S["LogLine"];
 export type VoiceInfo = S["VoiceInfo"];
 export type AboutYou = S["AboutYou"];
+export type Focus = S["Focus"];
 export type Soon = S["Soon"];
 export type SettingValue = string | number | boolean | null;
 export type SettingsReply = { values: Record<string, SettingValue>; defaults: Record<string, SettingValue> };

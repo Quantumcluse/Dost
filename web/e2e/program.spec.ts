@@ -84,11 +84,15 @@ test("a timer by words, shown at his feet, stopped by hand", async ({ page }) =>
 
 test("a focus session by hand, from its pane", async ({ page }) => {
   await page.goto("/#time");
+  await expect(page.locator(".focus-days li")).toHaveCount(7);            // the last 7 days, today last
+  await expect(page.locator(".focus-days li.today")).toContainText(/^Today: /);
   await page.getByRole("button", { name: "25 minutes" }).click();
   await expect(page.locator(".pane [role=timer]")).toContainText(/(25:00|24:5\d)/);
   expect((await state(page)).timer.kind).toBe("focus");
+  await expect(page.locator(".glasses[data-on]")).toHaveCount(1);         // he puts his glasses on
   await page.locator(".pane").getByRole("button", { name: "Stop focusing" }).click();
   await expect(page.getByRole("timer")).toHaveCount(0);
+  await expect(page.locator(".glasses[data-on]")).toHaveCount(0);
 });
 
 test("settings are saved, checked, and put back", async ({ page }) => {

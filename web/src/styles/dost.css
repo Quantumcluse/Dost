@@ -49,6 +49,15 @@
 .band-pad { fill: none; stroke: var(--scarf); stroke-width: 9; stroke-linecap: round; }
 .cup { fill: #222a3e; stroke: #0d121f; stroke-width: 3; }
 .cup-light { fill: var(--glow); opacity: .85; }
+/* glasses while you focus: they drop onto his visor */
+.glasses { opacity: 0; pointer-events: none; transition: opacity .35s var(--soft); }
+.glasses-in { transform: translateY(-60px) rotate(-4deg); transform-box: view-box; transform-origin: 0 -340px;
+  transition: transform .7s var(--spring); }
+.glasses[data-on] { opacity: 1; }
+.glasses[data-on] .glasses-in { transform: none; }
+.lens { fill: rgb(170 200 255 / .07); stroke: #f4f6fc; stroke-width: 6; }
+.frame-bridge, .frame-arm { fill: none; stroke: #f4f6fc; stroke-width: 6; stroke-linecap: round; }
+@media (prefers-reduced-motion: reduce) { .glasses-in { transition: none; } }
 
 /* the face is light on dark glass; its colour follows the mood a little */
 .glow { fill: var(--face, var(--glow)); filter: drop-shadow(0 0 5px var(--face, var(--glow))); transition: fill .8s; }

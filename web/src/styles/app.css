@@ -381,6 +381,19 @@ small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2); 
 .add-date input[type=date] { color-scheme: light; }
 .app[data-tone=deep] .add-date input[type=date] { color-scheme: dark; }
 
+/* how much you focused: two totals and a small bar for each of the last 7 days */
+.focus-sum { display: flex; gap: 28px; margin: 0 0 14px; }
+.focus-sum p { margin: 0; display: grid; gap: 2px; }
+.focus-sum b { font: 590 22px/1.15 var(--ui); letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.focus-days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 96px; }
+.focus-days li { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 6px; min-width: 0; }
+.focus-days li::before { content: ""; grid-area: 1 / 1; width: 100%; max-width: 22px; border-radius: 4px; background: var(--fill); }
+.focus-days i { grid-area: 1 / 1; align-self: end; width: 100%; max-width: 22px; border-radius: 4px 4px 2px 2px; background: var(--ink-3);
+  transition: height .6s var(--ease); }
+.focus-days .today i { background: var(--signal); }
+.focus-days small { font: 500 12px var(--ui); color: var(--ink-3); }
+.focus-days .today small { color: var(--ink); font-weight: 600; }
+
 @media (max-width: 860px) {
   .app { --fig-h: clamp(240px, 46vh, 480px); --floor: calc(196px + var(--u) * 480); --pane-w: auto; --cx: 50% !important; --dock-h: 60px; }
   .app[data-pane] { --fig-h: clamp(150px, 26vh, 240px); --floor: calc(70px + var(--u) * 480); }
