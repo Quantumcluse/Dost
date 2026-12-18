@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { SettingsReply, Series, Weather } from "../live/client";
+import type { Sensors, SettingsReply, SettingValue, Series, Weather } from "../live/client";
 import { useLive } from "../live/store";
-import { weatherIcon } from "../scene/Satellites";
+import { weatherIcon } from "../scene/sky";
 import { Chart } from "../ui/Chart";
 import { sensorNote, trusted } from "../ui/format";
 import { useLoad, useTick } from "../ui/hooks";
@@ -28,6 +28,7 @@ export function Room({ weather, weatherError }: { weather: Weather | null; weath
   const darkAt = Number(v?.["room.dark_light"]), brightAt = Number(v?.["room.bright_light"]);
   return (
     <>
+      <p className="says">{roomSentence(t, h, sensors, weather, v)}</p>
       <dl className="readings">{rows.map(([name, value, s, what]) => (
         <div key={name} data-status={s?.status ?? "disconnected"}>
           <dt>{name}</dt>
@@ -61,4 +62,17 @@ export function Room({ weather, weatherError }: { weather: Weather | null; weath
       </Section>
     </>
   );
+}
+
+/** How he would tell you about the room, from real readings only. He doesn't guess. */
+function roomSentence(t: number | null, h: number | null, s: Sensors | undefined, w: Weather | null, v: Record<string, SettingValue> | undefined) {
+  const hot = Number(v?.["room.hot_c"] ?? 30), humid = Number(v?.["room.humid_pct"] ?? 70);
+  const said: string[] = [];
+  if (t !== null) said.push(`It's ${t.toFixed(1)}° in here${t >= hot ? ", which is too warm for me" : t < 17 ? ", a little chilly" : ""}${h === null ? "" : h >= humid ? " and humid" : h < 30 ? " and dry" : ""}.`);
+  else if (s?.temp.status === "invalid" || s?.temp.status === "missing") said.push("My thermometer isn't making sense, so I won't guess the temperature.");
+  else said.push("I can't feel the room right now.");
+  if (s?.dark === true) said.push("It's dark, so I'm resting my eyes.");
+  else if (s?.dark === false) said.push("It's bright, so I'm wide awake.");
+  if (w) said.push(`Outside it's ${w.temp.toFixed(0)}° and ${w.desc.toLowerCase()}.`);
+  return said.join(" ");
 }

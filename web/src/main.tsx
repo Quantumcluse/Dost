@@ -1,10 +1,11 @@
-import "@fontsource-variable/manrope";
-import "@fontsource-variable/unbounded";
+import "@fontsource-variable/fraunces/soft.css";
+import "@fontsource-variable/geist";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { Gallery } from "./dev/Gallery";
 import { connect } from "./live/store";
 import "./styles/tokens.css";
+import "./styles/world.css";
 import "./styles/app.css";
 import "./styles/dost.css";
 

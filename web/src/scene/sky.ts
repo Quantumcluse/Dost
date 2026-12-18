@@ -24,3 +24,10 @@ export const skyFor = (weather: Weather | null, now: Date) => ({
   part: partOfDay(now.getHours() + now.getMinutes() / 60),
   kind: weather ? kindOf(weather.code) : null,
 });
+
+/** The little picture for the weather outside. */
+export function weatherIcon(w: Weather): "sun" | "moon" | "cloud" | "fog" | "rain" | "snow" | "storm" {
+  const k = kindOf(w.code);
+  if (k === "clear") { const h = new Date().getHours(); return h < 6 || h >= 19 ? "moon" : "sun"; }
+  return ({ clouds: "cloud", fog: "fog", rain: "rain", snow: "snow", storm: "storm" } as const)[k];
+}

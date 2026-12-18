@@ -5,9 +5,7 @@ import { countdown } from "../ui/format";
 import { useAction, useLoad, useTick } from "../ui/hooks";
 import { Icon, Problem, Section } from "../ui/parts";
 
-const R = 100, ROUND = 2 * Math.PI * R;
-
-/** The song as a record that turns while it plays; the ring around it is how far it has got. */
+/** The song now: what it is, how far it has got, and the buttons. Its cover is already the sun of his world. */
 export function Music({ onSettings }: { onSettings: () => void }) {
   const m = useLive((l) => l.state?.music);
   const { busy, error, run, setError } = useAction();
@@ -23,9 +21,8 @@ export function Music({ onSettings }: { onSettings: () => void }) {
   if (!m) return <p className="quiet">Waiting for Dost.</p>;
   if (!m.connected) return (
     <>
-      <div className="deck"><div className="record"><div className="vinyl"><Icon name="music" /></div></div></div>
-      <p className="center">{m.configured ? "Spotify isn't connected yet." : "Dost can play your songs when he's connected to Spotify. You need Spotify Premium for that."}</p>
-      <button className="pill solid center" onClick={onSettings}>Connect Spotify</button>
+      <p className="says">{m.configured ? "Spotify isn't connected yet. Connect it and I'll put my headphones on." : "I can play your songs and listen along when I'm connected to Spotify. It needs Spotify Premium."}</p>
+      <button className="pill solid" onClick={onSettings}>Connect Spotify</button>
     </>
   );
 
@@ -38,27 +35,25 @@ export function Music({ onSettings }: { onSettings: () => void }) {
   const done = at !== null && m.duration_ms ? at / m.duration_ms : 0;
   return (
     <>
-      <div className="deck">
-        <div className="record" data-playing={!!m.playing}>
-          <svg viewBox="-110 -110 220 220" aria-hidden="true">
-            <circle className="clock-track" r={R} />
-            {at !== null && <circle className="clock-done" r={R} strokeDasharray={`${done * ROUND} ${ROUND}`} transform="rotate(-90)" />}
-          </svg>
-          <div className="vinyl">{m.image ? <img src={m.image} alt="" /> : <Icon name="music" />}</div>
+      <div className="now">
+        <div className="record" data-playing={!!m.playing}>{m.image ? <img src={m.image} alt="" /> : <Icon name="music" />}</div>
+        <div className="now-text">
+          <h3 className="track">{m.track ?? "Nothing playing"}</h3>
+          {m.artist && <p className="artist">{m.artist}</p>}
+          {m.device && <p className="quiet">On {m.device}</p>}
         </div>
-        <h3 className="track">{m.track ?? "Nothing playing"}</h3>
-        {m.artist && <p className="artist">{m.artist}</p>}
-        {m.device && <p className="quiet">On {m.device}</p>}
-        {at !== null && m.duration_ms && (
-          <p className="progress"><span aria-label="Position in the song">{countdown(at / 1000)}</span><span>{countdown(m.duration_ms / 1000)}</span></p>
-        )}
-        <div className="transport">
-          <button className="round" aria-label="Previous song" disabled={busy} onClick={() => go({ action: "previous" })}><Icon name="previous" /></button>
-          <button className="round solid big" aria-label={m.playing ? "Pause" : "Play"} disabled={busy} onClick={() => go({ action: m.playing ? "pause" : "resume" })}><Icon name={m.playing ? "pause" : "play"} /></button>
-          <button className="round" aria-label="Next song" disabled={busy} onClick={() => go({ action: "next" })}><Icon name="next" /></button>
-        </div>
-        <Problem>{error}</Problem>
       </div>
+      {at !== null && m.duration_ms && <>
+        <div className="scrub" role="progressbar" aria-label="Position in the song" aria-valuemin={0} aria-valuemax={Math.round(m.duration_ms / 1000)} aria-valuenow={Math.round(at / 1000)}
+          aria-valuetext={`${countdown(at / 1000)} of ${countdown(m.duration_ms / 1000)}`}><i style={{ width: `${done * 100}%` }} /></div>
+        <p className="progress"><span>{countdown(at / 1000)}</span><span>-{countdown((m.duration_ms - at) / 1000)}</span></p>
+      </>}
+      <div className="transport">
+        <button className="round" aria-label="Previous song" disabled={busy} onClick={() => go({ action: "previous" })}><Icon name="previous" /></button>
+        <button className="round solid big" aria-label={m.playing ? "Pause" : "Play"} disabled={busy} onClick={() => go({ action: m.playing ? "pause" : "resume" })}><Icon name={m.playing ? "pause" : "play"} /></button>
+        <button className="round" aria-label="Next song" disabled={busy} onClick={() => go({ action: "next" })}><Icon name="next" /></button>
+      </div>
+      <Problem>{error}</Problem>
       <Section title="Find a song">
         <label className="field search"><Icon name="search" /><input type="search" aria-label="Song or artist" placeholder="Song or artist" value={q} onChange={(e) => setQ(e.target.value)} maxLength={200} /></label>
         <Problem>{searching && found.error}</Problem>

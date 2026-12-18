@@ -1,0 +1,108 @@
+/*
+ * His world: a sky over a glossy floor that reflects him. Everything here is light and colour from
+ * real things: the hour, the weather outside, the light in your room, the song that plays.
+ * Positions follow the variables of .app: --cx (where he stands), --floor, --u (one unit of his drawing).
+ */
+.world { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.world > * { position: absolute; }
+
+.sky { inset: 0 0 calc(100% - var(--horizon-y)) 0;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 62%, var(--horizon) 100%); }
+
+.stars { inset: 0 0 calc(100% - var(--horizon-y)) 0; }
+.stars i { position: absolute; border-radius: 50%; background: #fff; opacity: .7; animation: twinkle 5s ease-in-out infinite alternate; }
+@keyframes twinkle { to { opacity: .2; } }
+
+/* the sun walks over his world with the real hour; at night it is the moon */
+.sun { --r: calc(var(--u) * 150);
+  width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%;
+  left: calc(50% + var(--sx) * 40vw - var(--r));
+  top: calc(var(--horizon-y) - var(--sy) * (var(--horizon-y) - 14vh) - var(--r));
+  background: radial-gradient(circle, color-mix(in oklab, var(--sun) 100%, white) 0 22%, color-mix(in oklab, var(--sun) 55%, transparent) 30%, transparent 70%);
+  transition: left 60s linear, top 60s linear, opacity 2s, background 2.4s; }
+.sun[data-moon=true] { --r: calc(var(--u) * 90);
+  background: radial-gradient(circle, #f4f6ff 0 24%, rgb(220 228 255 / .32) 30%, transparent 68%); }
+.sun[data-hidden=true] { opacity: 0; }
+
+/* a song plays: the cover takes the place of the sun, right behind him, and turns like a record */
+.album { --d: calc(var(--u) * 520);
+  width: var(--d); height: var(--d); left: calc(var(--cx) - var(--d) / 2); top: calc(var(--floor) - var(--u) * 330 - var(--d) / 2);
+  border-radius: 50%; overflow: hidden; opacity: .9;
+  box-shadow: 0 0 0 calc(var(--u) * 14) rgb(255 255 255 / .08), 0 0 calc(var(--u) * 160) color-mix(in oklab, var(--cover-a, #fff) 70%, transparent);
+  animation: album-in 1.6s var(--ease) both, turn 60s linear infinite;
+  transition: left .9s var(--ease); }
+.album img { width: 100%; height: 100%; object-fit: cover; filter: saturate(1.15); }
+.album::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, transparent 0 9%, rgb(0 0 0 / .35) 9.5% 10.5%, transparent 11% 60%, rgb(0 0 0 / .18) 100%),
+    repeating-radial-gradient(circle, rgb(255 255 255 / .05) 0 1px, transparent 1px 7px); }
+.song-arc { --d: calc(var(--u) * 600); width: var(--d); height: var(--d); left: calc(var(--cx) - var(--d) / 2); top: calc(var(--floor) - var(--u) * 330 - var(--d) / 2);
+  overflow: visible; animation: album-in 1.6s var(--ease) both; transition: left .9s var(--ease); }
+.arc-track { fill: none; stroke: rgb(255 255 255 / .18); stroke-width: 1; }
+.arc-done { fill: none; stroke: rgb(255 255 255 / .85); stroke-width: 1.6; stroke-linecap: round; filter: drop-shadow(0 0 3px #fff); transition: stroke-dasharray 1s linear; }
+@keyframes album-in { from { opacity: 0; scale: .6; } }
+@keyframes turn { to { rotate: 1turn; } }
+
+.clouds { inset: 0 0 calc(100% - var(--horizon-y)) 0; }
+.clouds i { position: absolute; width: 46vw; height: 16vh; border-radius: 50%; background: rgb(255 255 255 / .5); filter: blur(30px);
+  animation: drift 120s linear infinite; }
+.clouds i:nth-child(1) { top: 8%; left: -10%; }
+.clouds i:nth-child(2) { top: 30%; left: 40%; width: 36vw; animation-duration: 160s; animation-delay: -60s; }
+.clouds i:nth-child(3) { top: 58%; left: 10%; width: 60vw; height: 12vh; animation-duration: 200s; animation-delay: -20s; }
+.clouds i:nth-child(4) { top: 18%; left: 70%; animation-duration: 140s; animation-delay: -90s; }
+.app[data-tone=deep] .clouds i { background: rgb(120 130 170 / .22); }
+.clouds[data-kind=rain] i, .clouds[data-kind=storm] i { background: rgb(150 158 178 / .5); }
+@keyframes drift { from { translate: -30vw 0; } to { translate: 60vw 0; } }
+
+/* the floor shines: it reflects the sky, the sun and him */
+.floor { inset: var(--horizon-y) 0 0 0;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--horizon) 55%, var(--floor-top)) 0%, var(--floor-top) 14%, var(--floor-low) 100%); }
+.floor .sheen { position: absolute; top: 0; width: 22vw; height: 100%; left: calc(50% + var(--sx) * 40vw - 11vw);
+  background: radial-gradient(50% 60% at 50% 0%, color-mix(in oklab, var(--sun) 60%, transparent), transparent);
+  opacity: calc(.25 + var(--sy) * .4); transition: left 60s linear; }
+.app[data-cover] .floor .sheen { left: calc(var(--cx) - 11vw); background: radial-gradient(50% 50% at 50% 0%, color-mix(in oklab, var(--cover-a) 60%, transparent), transparent); }
+.horizon { left: 0; right: 0; top: calc(var(--horizon-y) - 1px); height: 2px;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--horizon) 40%, white) 30% 70%, transparent); opacity: .8; }
+.horizon::after { content: ""; position: absolute; inset: -6vh 0; background: radial-gradient(60% 50% at 50% 50%, color-mix(in oklab, var(--horizon) 60%, transparent), transparent); }
+
+.fall { inset: 0; opacity: .5; }
+.fall[data-kind=rain], .fall[data-kind=storm] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='140' stroke='white' stroke-width='1.4' stroke-linecap='round' opacity='.8'%3E%3Cpath d='M20 10l-6 22M70 40l-6 22M105 5l-6 22M45 85l-6 22M95 95l-6 22M10 120l-6 22'/%3E%3C/svg%3E");
+  animation: rain .9s linear infinite; mask: linear-gradient(transparent, #000 10%, #000 calc(var(--horizon-y) - 4vh), transparent calc(var(--horizon-y) + 10vh)); }
+.fall[data-kind=snow] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='140' fill='white'%3E%3Ccircle cx='20' cy='20' r='2.5'/%3E%3Ccircle cx='80' cy='50' r='2'/%3E%3Ccircle cx='50' cy='100' r='3'/%3E%3Ccircle cx='105' cy='120' r='2'/%3E%3C/svg%3E");
+  animation: snow 9s linear infinite; opacity: .8; }
+@keyframes rain { to { background-position: -38px 140px; } }
+@keyframes snow { to { background-position: 24px 140px; } }
+.fog { left: 0; right: 0; top: calc(var(--horizon-y) - 22vh); height: 34vh;
+  background: linear-gradient(transparent, color-mix(in oklab, var(--horizon) 85%, white) 50%, transparent); opacity: .7; }
+
+/* in the evening a bright room means a lamp is on */
+.lamp { left: -20vw; top: 10vh; width: 70vw; height: 90vh; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 186 120 / .22), transparent); }
+
+/* a pool of light on the floor under him, so he belongs to the place */
+.pool { --w: calc(var(--u) * 760); width: var(--w); height: calc(var(--w) * .22); left: calc(var(--cx) - var(--w) / 2); top: calc(var(--floor) - var(--w) * .11);
+  border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--horizon) 70%, white), transparent); opacity: .55; transition: left .9s var(--ease); }
+.app[data-tone=deep] .pool { background: radial-gradient(closest-side, color-mix(in oklab, var(--glow) 35%, transparent), transparent); opacity: .35; }
+
+/* rings on the floor while he listens; the time left of a timer as a ring around him */
+.floor-marks { --w: calc(var(--u) * 680);
+  width: var(--w); height: calc(var(--w) * 160 / 680); left: calc(var(--cx) - var(--w) / 2); top: calc(var(--floor) - var(--w) * 80 / 680);
+  overflow: visible; transition: left .9s var(--ease); }
+.ripple { fill: none; stroke: var(--signal); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center;
+  animation: ripple 1.8s var(--soft) infinite; }
+@keyframes ripple { 0% { opacity: .7; scale: .6; } 100% { opacity: 0; scale: 1.9; } }
+.ring-track { fill: none; stroke: var(--ink); stroke-opacity: .1; stroke-width: 1.5; }
+.ring-left { fill: none; stroke: var(--signal); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dasharray 1s linear; filter: drop-shadow(0 0 6px var(--signal)); }
+.ring-time { font: 600 15px var(--ui); fill: var(--ink-2); text-anchor: middle; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+
+/* specks of light drifting up, slowly */
+.motes { inset: 0; }
+.motes i { position: absolute; bottom: 10vh; width: 3px; height: 3px; border-radius: 50%; background: var(--g-rim); opacity: 0;
+  animation: mote linear infinite; }
+@keyframes mote { 0% { opacity: 0; translate: 0 0; } 15% { opacity: .55; } 100% { opacity: 0; translate: 3vw -70vh; } }
+
+.grain { inset: 0; opacity: .05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* the program stopped: the world loses its colour and holds still */
+.app[data-link=lost] .world { filter: grayscale(.85) brightness(.92); }
+.app[data-link=lost] .world * { animation-play-state: paused !important; }
