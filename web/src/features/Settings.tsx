@@ -4,6 +4,7 @@ import { useLive } from "../live/store";
 import { useAction, useLoad } from "../ui/hooks";
 import { Problem, Section } from "../ui/parts";
 import { SpotifyAccountForm } from "./Music";
+import { setPref, usePrefs } from "../ui/prefs";
 
 type Ctx = { v: Record<string, SettingValue>; save: (k: string, v: SettingValue) => void };
 type One = { id: string; label: string; c: Ctx };
@@ -44,6 +45,7 @@ export function Settings() {
   const voice = useLoad<VoiceInfo>("/voice").data;
   const light = useLive((l) => (l.state?.sensors.light.status === "valid" ? l.state.sensors.light.value : null));
   const act = useAction();
+  const prefs = usePrefs();
   if (!data) return <Problem>{error}</Problem>;
   const { values: v, defaults } = data;
   const saveAll = (changes: Record<string, SettingValue>) => act.run(async () => setData(await patch<SettingsReply>("/settings", changes)));
@@ -60,10 +62,10 @@ export function Settings() {
         <Slide id="speak.robot" label="Robot" ends={["Human", "Metallic"]} min={0} max={0.5} step={0.02} c={c} />
         <Slide id="speak.speed" label="Speed" ends={["Slow", "Fast"]} min={0.7} max={1.4} step={0.05} c={c} />
         <Pick id="speak.engine" label="Voice" c={c} options={[["auto", "The best one installed"], ...(voice?.available ?? []).map((e) => [e.name, e.label] as [string, string])]} />
-        {voice?.engine === "silent" ? <p className="notice">Dost was started without sound (--mute).</p>
+        {voice?.engine === "silent" ? <p className="notice">Dost was started without sound (<code>--mute</code>).</p>
           : voice && !voice.available.some((e) => e.name === "kitten") && <p className="notice">Dost's own voice isn't installed, so he uses a Windows voice. Run <code>python app/get_voice.py</code> once to get it (60 MB).</p>}
         <Pick id="speak.output" label="Speaker" options={names(voice?.outputs)} c={c} />
-        <button disabled={!v["speak.enabled"]} onClick={() => act.run(() => post("/voice/say", { text: "Hi, I'm Dost. Do you like how I sound?" }))}>Try his voice</button>
+        <button className="pill" disabled={!v["speak.enabled"]} onClick={() => act.run(() => post("/voice/say", { text: "Hi, I'm Dost. Do you like how I sound?" }))}>Try his voice</button>
       </Section>
       <Section title="Listening">
         <Pick id="voice.mic" label="Microphone" options={[["dost", "Dost's own"], ["laptop", "The laptop's"]]} c={c} />
@@ -100,11 +102,16 @@ export function Settings() {
             <label className="field"><span>Latitude</span><input name="lat" type="number" step="any" min={-90} max={90} required defaultValue={Number(v["weather.latitude"])} /></label>
             <label className="field"><span>Longitude</span><input name="lon" type="number" step="any" min={-180} max={180} required defaultValue={Number(v["weather.longitude"])} /></label>
           </div>
-          <button>Save place</button>
+          <button className="pill">Save place</button>
         </form>
       </Section>
+      <Section title="This window">
+        <label className="switch"><span>Less transparency<small>Solid surfaces instead of glass, for easier reading</small></span>
+          <input type="checkbox" role="switch" checked={prefs.solid} onChange={(e) => setPref("solid", e.target.checked)} /></label>
+        <p className="quiet">Movement follows Windows: with "Animation effects" off, Dost changes his face without moving.</p>
+      </Section>
       <Section title="Start over">
-        <button onClick={() => { if (confirm("Put all settings back to how they were at first? Spotify stays connected.")) saveAll(defaults); }}>Reset settings</button>
+        <button className="pill" onClick={() => { if (confirm("Put all settings back to how they were at first? Spotify stays connected.")) saveAll(defaults); }}>Reset settings</button>
       </Section>
     </>
   );

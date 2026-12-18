@@ -1,0 +1,74 @@
+/* Dost himself: ceramic shell, a smoked glass screen, and a face made of light. */
+.figure-svg { display: block; overflow: visible; user-select: none; }
+.dost path, .dost rect, .dost circle, .dost ellipse { transition: fill .8s, stroke .8s; }
+
+.dock-pool { pointer-events: none; }
+.dock-side { fill: color-mix(in oklab, var(--dock) 80%, var(--visor) 20%); opacity: .55; }
+.dock { stroke: var(--edge); stroke-width: 1.5; }
+.dock-rim { fill: none; stroke: var(--glow); stroke-width: 2; opacity: .5; }
+.dost-shadow { fill: rgb(20 16 70 / .22); filter: blur(4px); }
+
+.shell { fill: url(#d-shell); stroke: var(--shell-line); stroke-width: 1.5; }
+.shell-shade { fill: var(--shell-lo); opacity: .55; }
+.rim { fill: none; stroke: var(--rim); stroke-width: 5; stroke-linecap: round; opacity: .7; transition: stroke 2s; }
+.shine { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; }
+.visor { fill: url(#d-visor); }
+.visor-shine { fill: none; stroke: #fff; stroke-width: 8; stroke-linecap: round; opacity: .14; }
+
+.pod { fill: url(#d-shell); stroke: var(--shell-line); stroke-width: 1.5; }
+.pod-ring { fill: var(--iris); }
+.pod-light { fill: var(--glow); }
+
+.cap { fill: url(#d-cap); }
+.cap-shine { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; opacity: .35; }
+.curl { fill: none; stroke: var(--iris); stroke-width: 16; stroke-linecap: round; }
+.glow .glint { fill: #fff; filter: none; }
+.tip { fill: var(--glow); opacity: .9; }
+.tip-glow { fill: var(--glow); opacity: .18; }
+.dost[data-lit=true] .tip, .dost[data-lit=true] .tip-glow { fill: var(--led); }
+.dost[data-lit=true] .tip-glow { opacity: .4; }
+
+.torso { fill: url(#d-shell); stroke: var(--shell-line); stroke-width: 1.5; }
+.torso-shade { fill: var(--shell-lo); opacity: .5; }
+.neck { fill: var(--shell-line); opacity: .6; }
+.bib { fill: var(--iris); }
+.chest { fill: color-mix(in oklab, var(--iris) 50%, white); }
+.chest-glow { fill: transparent; }
+.dost[data-lit=true] .chest { fill: var(--led); }
+.dost[data-lit=true] .chest-glow { fill: var(--led); opacity: .35; }
+
+.arm-edge { fill: none; stroke: var(--shell-line); stroke-width: 23; stroke-linecap: round; }
+.arm { fill: none; stroke: var(--shell); stroke-width: 19; stroke-linecap: round; }
+.hand { fill: url(#d-shell); stroke: var(--shell-line); stroke-width: 1.5; }
+.leg { stroke: var(--shell-line); stroke-width: 20; stroke-linecap: round; }
+.foot { fill: var(--iris); }
+
+.band { fill: none; stroke: var(--iris-deep); stroke-width: 18; stroke-linecap: round; }
+.band-inner { fill: none; stroke: var(--iris); stroke-width: 6; stroke-linecap: round; opacity: .7; }
+.cup { fill: var(--iris); stroke: var(--iris-deep); stroke-width: 3; }
+.cup-light { fill: var(--glow); opacity: .8; }
+
+/* the face is light on dark glass; its colour follows the mood a little */
+.glow { fill: var(--face, var(--glow)); filter: drop-shadow(0 0 5px var(--face, var(--glow))); transition: fill .8s; }
+.glow .pupil { fill: var(--visor); filter: none; }
+.glow .line { fill: none; stroke: var(--face, var(--glow)); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+.glow .brow { stroke-width: 6; }
+.mouth { stroke: var(--face, var(--glow)); stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
+[data-part=cheeks] { fill: #ff8fb6; filter: blur(3px); }
+[data-face=love] { --face: #ffa3cf; }
+[data-face=angry] { --face: #ff8a7a; }
+[data-face=sad] { --face: #9ab8ff; }
+[data-face=hot] { --face: #ffc27a; }
+[data-face=music] { --face: #c8b4ff; }
+[data-face=sleepy] { --face: #6fa6c4; }
+[data-face=offline] { --face: #6a7396; }
+[data-face=happy], .figure[data-face=laugh] { --face: #a8ffd9; }
+
+.zzz { font: 600 36px var(--display); fill: var(--ink); }
+.question { font: 700 60px var(--display); fill: var(--accent); }
+.note { fill: var(--glow); stroke: var(--glow); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.app:not([data-tone=deep]) .note { fill: var(--iris); stroke: var(--iris); }
+.sweat { fill: #7cc8ef; }
+
+.pet { fill: transparent; cursor: pointer; outline: none; }
+.pet:focus-visible { stroke: var(--focus); stroke-width: 4; stroke-dasharray: 10 8; }

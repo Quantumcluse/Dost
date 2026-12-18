@@ -1,0 +1,71 @@
+/*
+ * Dost's colours. The light around him follows the hour, the real weather and the light in your
+ * room, so there are two tones: light (day, dawn) and deep (dusk, night, a dark room). Everything
+ * else reads these names, never a colour of its own.
+ */
+@property --sky-a { syntax: "<color>"; inherits: true; initial-value: #c9d2ff; }
+@property --sky-b { syntax: "<color>"; inherits: true; initial-value: #f5e8f1; }
+@property --glow-a { syntax: "<color>"; inherits: true; initial-value: #a9b6ff; }
+@property --glow-b { syntax: "<color>"; inherits: true; initial-value: #ffc7b3; }
+@property --glow-c { syntax: "<color>"; inherits: true; initial-value: #b4ecef; }
+
+:root {
+  --display: "Unbounded Variable", "Segoe UI", sans-serif;
+  --text: "Manrope Variable", "Segoe UI", sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --spring: cubic-bezier(.34, 1.4, .5, 1);
+  --radius: 26px;
+
+  /* his materials: these stay the same in every light, only the shading follows it */
+  --shell-hi: #ffffff; --shell: #eef0fb; --shell-lo: #c9cbe6; --shell-line: #b9bcdc;
+  --visor-hi: #232a5c; --visor: #0b0e2a;
+  --iris: #5d4bff; --iris-hi: #8a7bff; --iris-deep: #3a2bc4;
+  --glow: #93f1ff;                                    /* the light of his face */
+  --dock-hi: rgb(255 255 255 / .7); --dock: rgb(214 218 255 / .35);
+}
+
+/* ----- light tone ----- */
+.app {
+  --ink: #141738; --ink-2: #474c75; --ink-3: #5c6089;
+  --glass: rgb(255 255 255 / .44); --glass-2: rgb(255 255 255 / .58); --glass-3: rgb(255 255 255 / .34);
+  --edge: rgb(255 255 255 / .85); --edge-2: rgb(255 255 255 / .45); --hair: rgb(20 23 56 / .1);
+  --shadow: 0 24px 60px -24px rgb(40 36 110 / .45), 0 2px 10px -4px rgb(40 36 110 / .18);
+  --accent: #5d4bff; --accent-ink: #fff; --focus: #5d4bff;
+  --solid: #141738; --solid-ink: #fff;
+  --danger: #c4263f; --warn-bg: rgb(255 214 140 / .55);
+  --rim: #ffffff;
+  --sky-a: #c9d2ff; --sky-b: #f5e8f1; --glow-a: #a9b6ff; --glow-b: #ffc7b3; --glow-c: #b4ecef;
+  color: var(--ink);
+  transition: --sky-a 2.4s, --sky-b 2.4s, --glow-a 3s, --glow-b 3s, --glow-c 3s, color 1.2s;
+}
+.app[data-sky=dawn] { --sky-a: #d6c8f6; --sky-b: #ffe1cc; --glow-a: #ffb79c; --glow-b: #c3b0ff; --glow-c: #ffe0a8; }
+
+/* ----- deep tone ----- */
+.app[data-tone=deep] {
+  --ink: #f2f1ff; --ink-2: #bfc1ea; --ink-3: #9295c4;
+  --glass: rgb(26 26 72 / .42); --glass-2: rgb(44 44 104 / .55); --glass-3: rgb(255 255 255 / .06);
+  --edge: rgb(255 255 255 / .2); --edge-2: rgb(255 255 255 / .1); --hair: rgb(255 255 255 / .1);
+  --shadow: 0 28px 70px -24px rgb(0 0 10 / .7), 0 2px 12px -4px rgb(0 0 10 / .4);
+  --accent: #93f1ff; --accent-ink: #0b0e2a; --focus: #93f1ff;
+  --solid: #f2f1ff; --solid-ink: #141738;
+  --danger: #ff9aa8; --warn-bg: rgb(255 190 90 / .2);
+  --rim: #8c7dff;
+  --shell-lo: #a9abd6; --dock-hi: rgb(160 170 255 / .35); --dock: rgb(40 40 110 / .35);
+}
+.app[data-sky=dusk] { --sky-a: #2a2766; --sky-b: #a35d86; --glow-a: #ff8c78; --glow-b: #6f5cff; --glow-c: #ffb36b; --rim: #ff9c86; }
+.app[data-sky=night] { --sky-a: #0a0f2e; --sky-b: #1d1646; --glow-a: #3539b8; --glow-b: #6a2c8e; --glow-c: #0f6b8a; }
+/* the room is dark: whatever the hour, it's night in here, and quieter */
+.app[data-light=dark] { --sky-a: #04061a; --sky-b: #0d0a26; --glow-a: #1f2270; --glow-b: #351a52; --glow-c: #07384a; --glow: #6fb8cc; --rim: #4c4f9a; }
+/* grey weather takes the colour out of the light */
+.app[data-weather=clouds] { --glow-c: color-mix(in oklab, var(--sky-b) 70%, #9aa3b8); }
+.app:is([data-weather=rain], [data-weather=storm], [data-weather=fog], [data-weather=snow]):not([data-tone=deep]) {
+  --sky-a: #c3cbe0; --sky-b: #e6e7f0; --glow-a: #9fabcf; --glow-b: #d9c6cf; --glow-c: #b9d3dc;
+}
+
+/* the song's own colours, when its cover lets us read them */
+.app[data-cover] { --glow-a: var(--cover-a); --glow-b: var(--cover-b); --glow-c: var(--cover-c); }
+
+/* less glass, on request or when Windows asks for it */
+@media (prefers-reduced-transparency: reduce) { .app { --solid-glass: 1; } }
+.app[data-solid=true] { --glass: color-mix(in oklab, var(--sky-a) 30%, white); --glass-2: white; --glass-3: rgb(20 23 56 / .05); }
+.app[data-solid=true][data-tone=deep] { --glass: #1b1b47; --glass-2: #26265e; --glass-3: rgb(255 255 255 / .05); }

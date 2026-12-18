@@ -11,8 +11,8 @@
     "types": "openapi-typescript ../docs/openapi.json -o src/live/api.ts"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
-    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/unbounded": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
