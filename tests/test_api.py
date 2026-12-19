@@ -82,7 +82,9 @@ def test_only_the_planned_endpoints(api):
         "/device/react", "/device/{action}", "/timer", "/settings", "/voice", "/voice/say",
         "/voice/stop", "/weather", "/spotify/search", "/logs",
         # what you told Dost
-        "/focus", "/game", "/memory", "/memory/dates", "/memory/dates/{date_id}", "/memory/facts/{key}"}
+        "/focus", "/game", "/memory", "/memory/dates", "/memory/dates/{date_id}", "/memory/facts/{key}",
+        # Saathi, the study personality
+        "/mode", "/saathi", "/saathi/check", "/saathi/token"}
     assert api.get("/docs").status_code == 200
 
 

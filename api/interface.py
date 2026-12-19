@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from api import schemas as s
 from app import journal, settings, timers, voice, weather
 from app.core import ROOT
+from app.saathi import SaathiError
 from app.spotify import SpotifyError
 
 log = logging.getLogger("dost.api")
@@ -51,6 +52,16 @@ class DateIn(BaseModel):
 
 class SayIn(BaseModel):
     text: str = Field(min_length=1, max_length=200)
+
+
+class SaathiIn(BaseModel):
+    url: str | None = Field(None, max_length=200, examples=["https://saathi-au.vercel.app"])
+    email: str | None = Field(None, max_length=120, examples=["student@students.au.edu.pk"])
+    token: str | None = Field(None, max_length=200, description="the sync token from Saathi's Settings")
+
+
+class ModeIn(BaseModel):
+    mode: s.Mode
 
 
 def _sse(event: str, data, seq: int | None = None) -> str:
@@ -188,6 +199,41 @@ def add_routes(app: FastAPI, core) -> None:
             raise HTTPException(422, "say which hand: rock, paper or scissors")
         core.play(body.action, body.kind or body.hand or "")
         return core.state()
+
+    # ----- Saathi, the study personality -----
+
+    @r.post("/mode", response_model=s.Result)
+    def change_mode(body: ModeIn):
+        """Transforms Dost into Saathi (study mode), or back."""
+        return core.transform(body.mode, source="dashboard")
+
+    @r.get("/saathi", response_model=s.SaathiSettings)
+    def saathi_settings():
+        """The Saathi website and the student account it is read for."""
+        return core.saathi.settings()
+
+    @r.put("/saathi", response_model=s.SaathiSettings)
+    def save_saathi(body: SaathiIn):
+        """Saves the site, the student account and the sync token (each only if given)."""
+        try:
+            return core.saathi.configure(body.url, body.email, body.token)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+
+    @r.post("/saathi/check", response_model=s.SaathiSettings)
+    def check_saathi():
+        """Asks Saathi now, to see that the account and token work."""
+        try:
+            core.saathi.fetch(force=True)
+        except SaathiError as e:
+            raise HTTPException(400 if e.code in ("not_setup", "auth", "wrong_account") else 502,
+                                e.message) from None
+        return core.saathi.settings()
+
+    @r.delete("/saathi/token", response_model=s.SaathiSettings)
+    def forget_saathi():
+        """Forgets the sync token (the site and the account stay)."""
+        return core.saathi.forget()
 
     @r.get("/focus", response_model=s.Focus)
     def focus():

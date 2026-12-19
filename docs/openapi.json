@@ -821,6 +821,139 @@
     }
    }
   },
+  "/mode": {
+   "post": {
+    "summary": "Change Mode",
+    "description": "Transforms Dost into Saathi (study mode), or back.",
+    "operationId": "change_mode_mode_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ModeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Result"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/saathi": {
+   "get": {
+    "summary": "Saathi Settings",
+    "description": "The Saathi website and the student account it is read for.",
+    "operationId": "saathi_settings_saathi_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SaathiSettings"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "summary": "Save Saathi",
+    "description": "Saves the site, the student account and the sync token (each only if given).",
+    "operationId": "save_saathi_saathi_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SaathiIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SaathiSettings"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/saathi/check": {
+   "post": {
+    "summary": "Check Saathi",
+    "description": "Asks Saathi now, to see that the account and token work.",
+    "operationId": "check_saathi_saathi_check_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SaathiSettings"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/saathi/token": {
+   "delete": {
+    "summary": "Forget Saathi",
+    "description": "Forgets the sync token (the site and the account stay).",
+    "operationId": "forget_saathi_saathi_token_delete",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SaathiSettings"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/focus": {
    "get": {
     "summary": "Focus",
@@ -1422,6 +1555,11 @@
        "timer",
        "memory",
        "game",
+       "time",
+       "deadlines",
+       "attendance",
+       "grades",
+       "study",
        "unknown"
       ],
       "title": "Command",
@@ -1968,6 +2106,23 @@
     ],
     "title": "LogLine"
    },
+   "ModeIn": {
+    "properties": {
+     "mode": {
+      "type": "string",
+      "enum": [
+       "dost",
+       "saathi"
+      ],
+      "title": "Mode"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mode"
+    ],
+    "title": "ModeIn"
+   },
    "Music": {
     "properties": {
      "playing": {
@@ -2202,7 +2357,14 @@
        "smug",
        "curious",
        "thinking",
-       "love"
+       "love",
+       "saathi",
+       "saathi_read",
+       "saathi_think",
+       "saathi_write",
+       "saathi_smug",
+       "saathi_shock",
+       "transform"
       ],
       "title": "Face",
       "default": "neutral"
@@ -2379,7 +2541,14 @@
        "smug",
        "curious",
        "thinking",
-       "love"
+       "love",
+       "saathi",
+       "saathi_read",
+       "saathi_think",
+       "saathi_write",
+       "saathi_smug",
+       "saathi_shock",
+       "transform"
       ],
       "title": "Face"
      },
@@ -2472,6 +2641,145 @@
      "error"
     ],
     "title": "Result"
+   },
+   "SaathiAccount": {
+    "properties": {
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "name"
+    ],
+    "title": "SaathiAccount"
+   },
+   "SaathiIn": {
+    "properties": {
+     "url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url",
+      "examples": [
+       "https://saathi-au.vercel.app"
+      ]
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email",
+      "examples": [
+       "student@students.au.edu.pk"
+      ]
+     },
+     "token": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Token",
+      "description": "the sync token from Saathi's Settings"
+     }
+    },
+    "type": "object",
+    "title": "SaathiIn"
+   },
+   "SaathiSettings": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "token_set": {
+      "type": "boolean",
+      "title": "Token Set"
+     },
+     "configured": {
+      "type": "boolean",
+      "title": "Configured"
+     },
+     "account": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SaathiAccount"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "email",
+     "token_set",
+     "configured",
+     "account",
+     "error"
+    ],
+    "title": "SaathiSettings"
    },
    "SayIn": {
     "properties": {
@@ -2754,7 +3062,14 @@
        "smug",
        "curious",
        "thinking",
-       "love"
+       "love",
+       "saathi",
+       "saathi_read",
+       "saathi_think",
+       "saathi_write",
+       "saathi_smug",
+       "saathi_shock",
+       "transform"
       ],
       "title": "Face"
      },
@@ -2936,6 +3251,14 @@
         "type": "null"
        }
       ]
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "dost",
+       "saathi"
+      ],
+      "title": "Mode"
      }
     },
     "type": "object",
@@ -2966,7 +3289,8 @@
      "soon",
      "outside",
      "game",
-     "beat"
+     "beat",
+     "mode"
     ],
     "title": "State"
    },

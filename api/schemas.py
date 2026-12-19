@@ -8,7 +8,10 @@ from typing import Literal
 from pydantic import BaseModel
 
 Face = Literal["neutral", "happy", "sad", "sleepy", "confused", "hot", "listening", "offline",
-               "angry", "music", "joke", "laugh", "smug", "curious", "thinking", "love"]
+               "angry", "music", "joke", "laugh", "smug", "curious", "thinking", "love",
+               "saathi", "saathi_read", "saathi_think", "saathi_write", "saathi_smug", "saathi_shock",
+               "transform"]
+Mode = Literal["dost", "saathi"]     # Dost, or Saathi the study personality
 Activity = Literal["idle", "listening", "thinking", "speaking"]
 SensorStatus = Literal["valid", "invalid", "missing", "stale", "disconnected"]
 
@@ -169,6 +172,21 @@ class State(BaseModel):
     outside: Weather | None     # looked at every few minutes; None until the first look
     game: Game | None
     beat: Beat | None   # heard from the laptop's sound while a song plays; None: no clear beat
+    mode: Mode
+
+
+class SaathiAccount(BaseModel):
+    email: str | None
+    name: str | None
+
+
+class SaathiSettings(BaseModel):
+    url: str                    # the Saathi website
+    email: str | None           # the student account Saathi is read for
+    token_set: bool             # the sync token itself is never sent back
+    configured: bool
+    account: SaathiAccount | None   # who Saathi said the token belongs to, once checked
+    error: str | None           # the last problem talking to Saathi
 
 
 class Interaction(BaseModel):
