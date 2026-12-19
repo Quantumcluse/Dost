@@ -18,7 +18,15 @@ enum Face {
   FACE_SMUG,      // pleased with himself: half-closed eyes looking sideways
   FACE_CURIOUS,   // one big eye, raised eyebrow, looking up
   FACE_THINKING,  // looking up, dots counting
-  FACE_LOVE       // hearts for eyes
+  FACE_LOVE,      // hearts for eyes
+  // Saathi, the study personality: everything with glasses on
+  FACE_SAATHI,        // calm, studious
+  FACE_SAATHI_READ,   // eyes moving along the lines of an open book, a page turns now and then
+  FACE_SAATHI_THINK,  // looking up over the glasses, dots counting
+  FACE_SAATHI_WRITE,  // looking down at a pencil that writes
+  FACE_SAATHI_SMUG,   // half-closed eyes, a smirk and a glint on the glasses
+  FACE_SAATHI_SHOCK,  // wide eyes, an open mouth and "!"
+  FACE_TRANSFORM      // the transformation: rings, a flash and sparkles
 };
 
 void facesBegin();

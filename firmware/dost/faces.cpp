@@ -47,6 +47,13 @@ static const FaceName FACE_NAMES[] = {
   {"curious", FACE_CURIOUS},
   {"thinking", FACE_THINKING},
   {"love", FACE_LOVE},
+  {"saathi", FACE_SAATHI},
+  {"saathi_read", FACE_SAATHI_READ},
+  {"saathi_think", FACE_SAATHI_THINK},
+  {"saathi_write", FACE_SAATHI_WRITE},
+  {"saathi_smug", FACE_SAATHI_SMUG},
+  {"saathi_shock", FACE_SAATHI_SHOCK},
+  {"transform", FACE_TRANSFORM},
 };
 
 bool faceFromName(const char *name, Face *out) {
@@ -62,12 +69,14 @@ bool faceFromName(const char *name, Face *out) {
 
 static bool canBlink(Face f) {
   return f != FACE_SLEEPY && f != FACE_OFFLINE && f != FACE_MUSIC &&
-         f != FACE_JOKE && f != FACE_LAUGH && f != FACE_LOVE;
+         f != FACE_JOKE && f != FACE_LAUGH && f != FACE_LOVE && f != FACE_TRANSFORM &&
+         f != FACE_SAATHI_READ && f != FACE_SAATHI_WRITE;
 }
 
 static bool animated(Face f) {
   return f == FACE_MUSIC || f == FACE_LAUGH || f == FACE_SMUG || f == FACE_THINKING ||
-         f == FACE_LOVE;
+         f == FACE_LOVE || f == FACE_SAATHI_READ || f == FACE_SAATHI_THINK ||
+         f == FACE_SAATHI_WRITE || f == FACE_SAATHI_SMUG || f == FACE_TRANSFORM;
 }
 
 // Only these two look around by themselves; every other face means something.
@@ -357,6 +366,176 @@ static void drawLaugh() {
   else u8g2.drawStr(112, 10, "HA");
 }
 
+// ---------- Saathi: the same face, with glasses ----------
+
+// Two round lenses around the eyes, the bridge between them and the arms to the sides.
+static void glasses() {
+  for (int x = 25; x <= 73; x += 48) {
+    u8g2.drawRFrame(x, 4, 30, 30, 8);
+    u8g2.drawRFrame(x + 1, 5, 28, 28, 7);
+  }
+  u8g2.drawBox(55, 13, 18, 2);
+  u8g2.drawLine(25, 12, 15, 9);
+  u8g2.drawLine(102, 12, 112, 9);
+}
+
+// Eyes that fit inside the lenses. dx, dy: where they look.
+static void lensEyes(int h, int dx, int dy) {
+  int y = 10 + (18 - h) / 2 + dy;
+  u8g2.drawRBox(32 + dx, y, 16, h, 4);
+  u8g2.drawRBox(80 + dx, y, 16, h, 4);
+}
+
+static void lensEyesClosed() {
+  u8g2.drawBox(32, 18, 16, 3);
+  u8g2.drawBox(80, 18, 16, 3);
+}
+
+static void saathiMouth() {
+  u8g2.drawBox(57, 42, 14, 2);
+  u8g2.drawLine(70, 41, 72, 40);       // a little lift at one end: never quite impressed
+}
+
+// An open book at the bottom; a page turns now and then.
+static void drawBook() {
+  u8g2.drawLine(44, 46, 64, 49);
+  u8g2.drawLine(64, 49, 84, 46);
+  u8g2.drawLine(44, 46, 44, 60);
+  u8g2.drawLine(84, 46, 84, 60);
+  u8g2.drawLine(44, 60, 64, 63);
+  u8g2.drawLine(64, 63, 84, 60);
+  u8g2.drawVLine(64, 49, 14);
+  for (int i = 0; i < 3; i++) {        // lines of text on the pages
+    u8g2.drawHLine(48, 51 + i * 3, 12);
+    u8g2.drawHLine(68, 51 + i * 3, 12);
+  }
+  int t = frame % 40;                  // every 4 s, a page goes over in half a second
+  if (t >= 35) {
+    int x = 84 - (t - 35) * 5;
+    u8g2.drawLine(64, 49, x, 44);
+    u8g2.drawLine(x, 44, x, 58);
+  }
+}
+
+static void drawSaathiRead() {
+  glasses();
+  bool book = text[0] == '\0';
+  // the eyes run along a line, then jump back to the start of the next
+  int dx = (frame % 16) / 2 - 4;
+  lensEyes(8, dx, 6);
+  if (talking) mouthTalking();
+  else if (book) drawBook();
+  else saathiMouth();
+}
+
+static void drawSaathiThink(bool closed) {
+  glasses();
+  if (closed) {
+    lensEyesClosed();
+  } else {
+    lensEyes(16, 0, 0);
+    u8g2.setDrawColor(0);
+    u8g2.drawDisc(43, 13, 3);           // looking up and to the side
+    u8g2.drawDisc(91, 13, 3);
+    u8g2.setDrawColor(1);
+  }
+  if (talking) {
+    mouthTalking();
+    return;
+  }
+  int n = (frame / 4) % 4;
+  for (int i = 0; i < 3; i++) u8g2.drawDisc(52 + i * 12, 45, i < n ? 3 : 1);
+}
+
+// A pencil writing a wobbly line under him.
+static void drawSaathiWrite() {
+  glasses();
+  lensEyes(8, -3, 6);
+  if (talking) {
+    mouthTalking();
+    return;
+  }
+  if (text[0] != '\0') {
+    saathiMouth();
+    return;
+  }
+  int len = (frame % 30) * 2;          // the line grows for 3 s, then starts again
+  int px = 36, py = 56;
+  for (int x = 0; x < len; x += 2) {
+    int y = 56 + ((x / 2) % 4 < 2 ? -1 : 1);
+    u8g2.drawLine(px, py, 36 + x, y);
+    px = 36 + x;
+    py = y;
+  }
+  // the pencil: a slanted body with its point on the line
+  u8g2.drawLine(px, py, px + 4, py - 4);
+  u8g2.drawLine(px + 1, py, px + 12, py - 11);
+  u8g2.drawLine(px, py - 1, px + 11, py - 12);
+  u8g2.drawLine(px + 12, py - 11, px + 11, py - 12);
+}
+
+static void drawSaathiSmug(bool closed) {
+  glasses();
+  if (closed) {
+    lensEyesClosed();
+  } else {
+    for (int x = 32; x <= 80; x += 48) {
+      u8g2.drawRBox(x, 13, 16, 12, 3);
+      u8g2.setDrawColor(0);
+      u8g2.drawBox(x, 13, 16, 4);        // the upper lid
+      u8g2.drawDisc(x + 11, 20, 2);
+      u8g2.setDrawColor(1);
+    }
+  }
+  if ((frame % 30) < 4) {               // light catches the glasses
+    u8g2.drawLine(96, 7, 99, 4);
+    u8g2.drawLine(98, 9, 101, 6);
+  }
+  if (talking) {
+    mouthTalking();
+    return;
+  }
+  for (int t = 0; t < 2; t++) {
+    u8g2.drawLine(55, 43 + t, 68, 43 + t);
+    u8g2.drawLine(68, 43 + t, 74, 39 + t);
+  }
+}
+
+static void drawSaathiShock(bool closed) {
+  glasses();
+  if (closed) lensEyesClosed(); else lensEyes(20, 0, -1);
+  if (talking) mouthTalking(); else u8g2.drawCircle(64, 45, 6);
+  u8g2.setFont(u8g2_font_7x13B_tf);
+  u8g2.drawStr(116, 14, "!");
+}
+
+// The transformation, 1.8 s: rings spin out from the middle, a flash, then sparkles settle.
+static void drawTransform() {
+  int f = frame % 18;
+  if (f < 8) {
+    int r = 4 + f * 3;                  // at most 25, so the rings stay on the screen
+    u8g2.drawCircle(64, 32, r);
+    u8g2.drawCircle(64, 32, r / 2 + 1);
+    for (int i = 0; i < 8; i++) {
+      float a = i * PI / 4 + f * 0.35f;
+      int x1 = 64 + (int)roundf((r + 3) * cosf(a)), y1 = 32 + (int)roundf((r + 3) * sinf(a));
+      int x2 = 64 + (int)roundf((r + 9) * cosf(a)), y2 = 32 + (int)roundf((r + 9) * sinf(a));
+      // U8g2's coordinates have no minus: a spoke off the screen would wrap round
+      if (min(y1, y2) >= 0 && max(y1, y2) < 64) u8g2.drawLine(x1, y1, x2, y2);
+    }
+  } else if (f < 10) {
+    u8g2.drawBox(0, 0, 128, 64);
+  } else {
+    static const uint8_t SPARK[][2] = {{20, 12}, {104, 10}, {40, 50}, {90, 52}, {64, 30}, {12, 40}, {116, 38}};
+    int s = f < 14 ? f - 9 : 18 - f;    // grow, then shrink
+    for (int i = 0; i < 7; i++) {
+      int x = SPARK[i][0], y = SPARK[i][1], k = s + (i % 2);
+      u8g2.drawHLine(x - k, y, 2 * k + 1);
+      u8g2.drawVLine(x, y - k, 2 * k + 1);
+    }
+  }
+}
+
 // The ordinary mouth of a face, or the speaking one.
 #define MOUTH(draw) do { if (talking) mouthTalking(); else { draw; } } while (0)
 
@@ -454,6 +633,36 @@ static void drawFace() {
       drawLove();
       break;
 
+    case FACE_SAATHI:
+      glasses();
+      if (closed) lensEyesClosed(); else lensEyes(18, 0, 0);
+      MOUTH(saathiMouth());
+      break;
+
+    case FACE_SAATHI_READ:
+      drawSaathiRead();
+      break;
+
+    case FACE_SAATHI_THINK:
+      drawSaathiThink(closed);
+      break;
+
+    case FACE_SAATHI_WRITE:
+      drawSaathiWrite();
+      break;
+
+    case FACE_SAATHI_SMUG:
+      drawSaathiSmug(closed);
+      break;
+
+    case FACE_SAATHI_SHOCK:
+      drawSaathiShock(closed);
+      break;
+
+    case FACE_TRANSFORM:
+      drawTransform();
+      break;
+
     case FACE_JOKE:
       break;  // drawn by drawJoke()
   }
@@ -469,7 +678,9 @@ static void render() {
     drawJoke();
   } else {
     drawFace();
-    if (current != FACE_MUSIC) drawText();   // the notes need the bottom
+    // the notes need the bottom, and the transformation the whole screen. The book and the
+    // pencil are only drawn when there is no text.
+    if (current != FACE_MUSIC && current != FACE_TRANSFORM) drawText();
   }
   u8g2.sendBuffer();
   dirty = false;

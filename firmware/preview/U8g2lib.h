@@ -23,6 +23,7 @@ struct U8G2_SSD1306_128X64_NONAME_F_HW_I2C {
   void drawUTF8(int x, int y, const char *s) { u8g2_DrawUTF8(&screen, x, y, s); }
   void drawBox(int x, int y, int w, int h) { u8g2_DrawBox(&screen, x, y, w, h); }
   void drawVLine(int x, int y, int h) { u8g2_DrawVLine(&screen, x, y, h); }
+  void drawHLine(int x, int y, int w) { u8g2_DrawHLine(&screen, x, y, w); }
   void drawRBox(int x, int y, int w, int h, int r) { u8g2_DrawRBox(&screen, x, y, w, h, r); }
   void drawRFrame(int x, int y, int w, int h, int r) { u8g2_DrawRFrame(&screen, x, y, w, h, r); }
   void drawLine(int a, int b, int c, int d) { u8g2_DrawLine(&screen, a, b, c, d); }

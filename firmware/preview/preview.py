@@ -20,7 +20,11 @@ SHOTS = [("neutral", "", 0, 20), ("happy", "Hi!", 0, 1), ("happy", "12 x 7 = 84"
          ("hot", "28.4C", 0, 1), ("listening", "", 0, 1), ("offline", "", 0, 1), ("angry", "", 0, 1),
          ("music", "", 0, 4), ("joke", "Why did the robot fail its driving test?", 0, 1),
          ("laugh", "Hard drive.", 0, 1), ("smug", "", 0, 2), ("curious", "", 0, 1),
-         ("thinking", "", 0, 2), ("love", "", 0, 2), ("smug", "", 2000, 2)]
+         ("thinking", "", 0, 2), ("love", "", 0, 2), ("smug", "", 2000, 2),
+         # Saathi, the study personality
+         ("transform", "", 0, 2), ("saathi", "Saathi mode", 0, 1), ("saathi_read", "", 0, 5),
+         ("saathi_think", "", 0, 2), ("saathi_write", "", 0, 3), ("saathi_smug", "Ask Dost", 0, 4),
+         ("saathi_shock", "1/8 Quiz DS tmrw", 0, 1), ("saathi_smug", "", 2000, 2)]
 
 
 def build(u8g2: Path, out: Path) -> Path:

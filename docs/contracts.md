@@ -57,6 +57,20 @@ Only additions; a laptop or a Dost without them keeps working.
 - The `music` face is now headphones, a swaying head and rising notes.
 - A DHT22 answer with 0 % humidity counts as a failed read (`"ok":false`).
 
+### Protocol 3 (firmware 3.1.0): Saathi, the study personality
+
+Only additions, like protocol 2.
+
+- Dost sends `"proto":3`.
+- Six faces with glasses: `saathi` (calm), `saathi_read` (an open book, the eyes follow the
+  lines and a page turns), `saathi_think` (looking up, dots counting), `saathi_write` (a pencil
+  writes a line), `saathi_smug` (a smirk, light glints on the glasses), `saathi_shock` (wide
+  eyes, "!"). The book and the pencil are only drawn when there is no text.
+- `transform`: the transformation, 1.8 s of spinning rings, a flash and sparkles; no text.
+- The laptop sends the nearest older face while `proto` is below 3: `saathi` → `neutral`,
+  `saathi_read` and `saathi_think` and `transform` → `thinking`, `saathi_write` → `curious`,
+  `saathi_smug` → `smug`, `saathi_shock` → `confused`.
+
 ### Allowed values
 
 - `face`: `happy`, `sad`, `sleepy`, `confused`, `hot`, `neutral`, `listening`, `offline`,

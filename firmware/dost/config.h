@@ -1,8 +1,9 @@
 // All pins and timings for Dost.
 #pragma once
 
-#define FW_VERSION    "3.0.0"
-#define PROTO_VERSION 2       // 2: smug, curious, thinking, love and "talk" (docs/contracts.md)
+#define FW_VERSION    "3.1.0"
+#define PROTO_VERSION 3       // 2: smug, curious, thinking, love and "talk"; 3: Saathi faces and
+                              // "transform" (docs/contracts.md)
 
 // ---------- Pins (plan section 5) ----------
 // OLED screen (SSD1306, I2C)
