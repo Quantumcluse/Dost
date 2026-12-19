@@ -13,6 +13,19 @@ voice:
                                # Dost's mic is noisy or dead
   input: null                  # laptop mic by name; null: the one Windows uses
   listen_s: 3                  # length of a recording (Dost allows 1-5)
+  until_quiet: true            # firmware 3.2 and newer: Dost stops recording when you stop
+                               # talking instead of after listen_s (Dost's own mic only)
+  listen_max_s: 8              # ... but never records longer than this (1-8)
+  quiet_ms: 900                # you stopped: quiet this long after speaking
+  wait_ms: 4000                # nothing said this long after the touch: stop
+
+mood:                          # his mood of the day (app/mood.py). It changes his idle moments
+                               # and which way of saying something he picks, never an answer
+  enabled: true
+  half_life_min: 30            # half of a mood is gone after this long
+  proud_after: 5               # right answers in a row (15 min apart at most) make him proud
+  sleepy_from: 23              # sleepy from 23:00 ...
+  sleepy_to: 6                 # ... to 06:00
 
 room:
   hot_c: 28                    # room above this is "hot"

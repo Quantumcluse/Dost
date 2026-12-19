@@ -3259,6 +3259,17 @@
        "saathi"
       ],
       "title": "Mode"
+     },
+     "mood": {
+      "type": "string",
+      "enum": [
+       "cheerful",
+       "proud",
+       "sleepy",
+       "calm",
+       "quiet"
+      ],
+      "title": "Mood"
      }
     },
     "type": "object",
@@ -3290,7 +3301,8 @@
      "outside",
      "game",
      "beat",
-     "mode"
+     "mode",
+     "mood"
     ],
     "title": "State"
    },

@@ -1,9 +1,10 @@
 // All pins and timings for Dost.
 #pragma once
 
-#define FW_VERSION    "3.1.0"
-#define PROTO_VERSION 3       // 2: smug, curious, thinking, love and "talk"; 3: Saathi faces and
-                              // "transform" (docs/contracts.md)
+#define FW_VERSION    "3.2.0"
+#define PROTO_VERSION 4       // 2: smug, curious, thinking, love and "talk"; 3: Saathi faces and
+                              // "transform"; 4: recording that stops when you stop talking
+                              // (docs/contracts.md)
 
 // ---------- Pins (plan section 5) ----------
 // OLED screen (SSD1306, I2C)
@@ -81,3 +82,11 @@
 #define AUDIO_MAX_SEC     5
 #define AUDIO_CHUNK       256   // samples read from I2S per piece
 #define AUDIO_SHIFT       14    // 32-bit I2S sample -> 16-bit PCM (gain)
+
+// Recording until you stop talking ("listen" with "quiet_ms")
+#define STREAM_MAX_SEC    8     // never longer than this
+#define VOICE_SKIP_MS     256   // the mic's first moments are noisy: not judged
+#define VOICE_HIGHPASS_HZ 300   // the mic drifts slowly and the mains hums: judged above this
+#define VOICE_FACTOR      3.0f  // speech: this many times louder than the quiet room
+#define VOICE_MIN_LEVEL   40.0f // and at least this loud. Measured 2026-12-19: quiet room
+                                // 17-25, the laptop speaking 1 m away 70-130

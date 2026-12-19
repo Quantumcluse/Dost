@@ -16,6 +16,9 @@ code. The other `V3_*.md` files are the plan it started from; where they differ,
 | Own window | Built | Opened, used and closed with the simulated Dost |
 | `.exe` (1.3 GB folder) | Built | Started, used and closed with the simulated Dost, real voice at volume 0 |
 | Streamlit dashboard | Kept, still works | All five pages rendered against the new program |
+| Firmware 3.2.0 (protocol 4): records until you stop talking (up to 8 s), joke face, pad must be let go between touches (2026-12-19) | Built, flashed | On the board: quiet room stops after 4 s, the laptop speaking stops 0.85 s after the sentence. **Not yet tried with a person's voice** |
+| Mood of the day: cheerful, proud, sleepy, calm, quiet (2026-12-19) | Built | Automatic tests. **Not yet lived with for a day** |
+| His name misheard as "Those" is corrected at the start of a sentence (2026-12-19) | Built | Automatic tests |
 
 The board on the desk still runs the firmware of `a4d935f`. The new program is made to
 work with it (tested with a simulated old Dost): new faces are replaced by the nearest old one, and

@@ -146,3 +146,57 @@ saathi_only:
   - "{thing}? Never heard of them. I'm Dost. Say study mode on for the nerd."
   - I don't do {thing}. That's Saathi's thing. Say study mode on.
   - "{thing}? I'm the fun one. Say study mode on and Saathi will ruin your day."
+
+# ---------------------------------------------------------------------------
+# The mood of the day (app/mood.py). "rule@mood" lines are picked two times in three while
+# Dost is in that mood; the lines above are the rest of the time. Moods: cheerful, proud,
+# sleepy, calm, quiet. Keep them kind: "quiet" is his lowest mood, never grumpy.
+
+greeting@cheerful:
+  - Hi! I'm in a great mood today.
+  - Hey! Good to see you, today's been fun.
+  - Hello! I'm feeling extra bouncy.
+  - Hi {name}! I'm in a great mood today.
+
+greeting@proud:
+  - Hi! I've been getting everything right today.
+  - Hey! Ask me something, I'm on a roll.
+  - Hi {name}! I'm on a roll today.
+
+greeting@sleepy:
+  - Hi... I'm a little sleepy.
+  - Oh, hello. It's getting late, isn't it?
+  - Hey. Mind if I yawn?
+  - Hi {name}... it's getting late.
+
+greeting@quiet:
+  - Hi. It's been a slow day, I'm glad you're here.
+  - Oh, hello. Nice to have some company.
+  - Hi {name}. Nice to have some company.
+
+low_confidence@cheerful:
+  - Ha, I missed that one. Say it again?
+  - Oops, my ears were dancing. One more time?
+
+low_confidence@sleepy:
+  - Sorry, I was dozing. Say that again?
+  - Mm? Say that once more, I'm half asleep.
+
+low_confidence@proud:
+  - Even I miss one sometimes. Say it again?
+
+nothing_heard@sleepy:
+  - I didn't hear anything. Or was I dreaming?
+
+nothing_heard@cheerful:
+  - I didn't catch anything. Try again, I'm all ears!
+
+welcome_back@cheerful:
+  - You're back! I was hoping you'd come.
+  - Welcome back! I saved some good mood for you.
+
+welcome_back@sleepy:
+  - Oh, you're back. I nearly fell asleep.
+
+math_error@proud:
+  - Hmm, that one beats even me today.

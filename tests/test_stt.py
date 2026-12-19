@@ -101,3 +101,24 @@ def test_unreadable_audio_raises_value_error(model, tmp_path):
     for path in (bad, tmp_path / "missing.wav"):
         with pytest.raises(ValueError):
             stt.transcribe(str(path))
+
+
+@pytest.mark.parametrize("heard, fixed", [
+    ("Those play baby shark.", "Dost, play baby shark."),
+    ("Those, what's the weather?", "Dost, what's the weather?"),
+    ("Dose tell me a joke", "Dost, tell me a joke"),
+    ("Hi, Those how are you?", "Hi, Dost, how are you?"),
+    ("hey toast play Julia", "hey Dost, play Julia"),
+    ("Dost, play baby shark", "Dost, play baby shark"),          # heard right: unchanged
+    ("Play those songs again", "Play those songs again"),        # not at the start
+    ("Those.", "Those."),                                        # nothing after it
+    ("Thousand times two", "Thousand times two"),                # only whole words
+])
+def test_misheard_name_at_the_start_is_fixed(heard, fixed):
+    assert stt.fix_name(heard) == fixed
+
+
+def test_a_fixed_name_makes_a_music_command_work():
+    from app import spotify
+    assert spotify.parse_command("Those play baby shark.") is None
+    assert spotify.parse_command(stt.fix_name("Those play baby shark.")) == "play:baby shark"

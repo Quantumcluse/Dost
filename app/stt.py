@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 from io import BytesIO
 
@@ -22,6 +23,12 @@ RATE = 16000
 DEFAULT_MODEL = "base.en"       # too slow? tiny.en (config.yaml)
 HINTS = ("Dost, Saathi, study mode, weather, plus, minus, times, divided by, happy, sad, sleepy, angry, "
          "joke, play, pause, Spotify, deadlines, attendance, GPA")
+
+# What Whisper often writes when you start with his name. Only at the start of a sentence
+# (after a "hi" or "hey"), where his name is far more likely than these words.
+_MISHEARD_NAME = re.compile(
+    r"^((?:hey|hi|hello|ok(?:ay)?)[\s,]+)?(?:those|dose|doze|dust|toast|thost|dosed|doast)\b[,.!]?\s*",
+    re.I)
 
 HUM_HZ = (100, 150)             # overtones of the 50 Hz mains hum (50 is below the cut)
 LOW_CUT_HZ = 80                 # nothing in a voice is below this
@@ -131,7 +138,16 @@ def transcribe(audio) -> str:
     model = _model or load(_model_name, silence_rms)
     segments, _ = model.transcribe(level(sound), language="en", beam_size=1,
                                    initial_prompt=HINTS)
-    return " ".join(s.text.strip() for s in segments).strip()
+    return fix_name(" ".join(s.text.strip() for s in segments).strip())
+
+
+def fix_name(text: str) -> str:
+    """'Those play baby shark' -> 'Dost, play baby shark'. Whisper hears 'Dost' as 'Those'
+    and similar words, and then commands that start with his name aren't understood."""
+    m = _MISHEARD_NAME.match(text)
+    if not m or m.end() == len(text):          # "Those." on its own: leave it
+        return text
+    return (m.group(1) or "") + "Dost, " + text[m.end():]
 
 
 # ---------------------------------------------------------------------------

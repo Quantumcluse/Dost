@@ -88,7 +88,7 @@ sudo usermod -aG dialout $USER
 arduino-cli monitor -p COM5 -c baudrate=921600
 ```
 
-You should see `{"t":"boot","fw":"3.0.0","proto":2}` and then one reading a second, like
+You should see `{"t":"boot","fw":"3.2.0","proto":4}` and then one reading a second, like
 `{"t":"s","temp":24.6,"hum":41.2,"light":2310,"ok":true}`. After 10 s with no
 messages from the laptop, Dost shows the offline face and a dim blue light.
 

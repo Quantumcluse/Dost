@@ -12,6 +12,7 @@ Face = Literal["neutral", "happy", "sad", "sleepy", "confused", "hot", "listenin
                "saathi", "saathi_read", "saathi_think", "saathi_write", "saathi_smug", "saathi_shock",
                "transform"]
 Mode = Literal["dost", "saathi"]     # Dost, or Saathi the study personality
+Mood = Literal["cheerful", "proud", "sleepy", "calm", "quiet"]   # app/mood.py
 Activity = Literal["idle", "listening", "thinking", "speaking"]
 SensorStatus = Literal["valid", "invalid", "missing", "stale", "disconnected"]
 
@@ -173,6 +174,7 @@ class State(BaseModel):
     game: Game | None
     beat: Beat | None   # heard from the laptop's sound while a song plays; None: no clear beat
     mode: Mode
+    mood: Mood                  # his mood of the day: idle moments and line choice, never answers
 
 
 class SaathiAccount(BaseModel):

@@ -11,3 +11,4 @@ void messagesSendTouch();
 void messagesSendAck(long id);
 void messagesSendReading(float temp, float hum, int light, bool ok);
 void messagesSendAudioHeader(uint32_t rate, uint32_t bytes);
+void messagesSendStreamHeader(uint32_t rate);   // before a recording sent in pieces

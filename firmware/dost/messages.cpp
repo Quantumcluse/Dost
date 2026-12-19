@@ -57,6 +57,14 @@ void messagesSendReading(float temp, float hum, int light, bool ok) {
   sendDoc(doc);
 }
 
+void messagesSendStreamHeader(uint32_t rate) {
+  JsonDocument doc;
+  doc["t"] = "audio";
+  doc["rate"] = rate;
+  doc["stream"] = true;
+  sendDoc(doc);
+}
+
 void messagesSendAudioHeader(uint32_t rate, uint32_t bytes) {
   JsonDocument doc;
   doc["t"] = "audio";
@@ -121,7 +129,13 @@ static void handleListen(JsonDocument &doc) {
   facesDrawNow();
   if (doc["id"].is<long>()) messagesSendAck(doc["id"].as<long>());
 
-  audioRecordAndSend(sec);
+  if (doc["quiet_ms"].is<int>()) {
+    // until you stop talking; "sec" is the longest it may take
+    int waitMs = doc["wait_ms"].is<int>() ? doc["wait_ms"].as<int>() : 4000;
+    audioRecordUntilQuiet(sec, doc["quiet_ms"].as<int>(), waitMs);
+  } else {
+    audioRecordAndSend(sec);
+  }
 
   facesSetFace(before);
   facesDrawNow();

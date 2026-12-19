@@ -73,7 +73,7 @@ def core(tmp_path_factory):
         c = Core(cfg, sim=True, db_path=tmp_path_factory.mktemp("db") / "dost.db", voice=voice)
         c.saathi = FakeSaathi()
         c.start()
-        assert wait_for(lambda: c.link.last_reading and c.link.proto == 3)
+        assert wait_for(lambda: c.link.last_reading and c.link.proto >= 3)
         yield c
         c.stop()
 

@@ -34,6 +34,8 @@ HOLD_S = 10.0           # a failed value is covered by the last good one this lo
 SETTLE_S = 1.5          # after opening the port: wait for "boot" this long
 MIN_READING_GAP_S = 0.05    # Dost sends one a second; faster ones are repeats
 MIN_TOUCH_GAP_S = 2.5       # Dost itself waits 3 s between touches
+MAX_AUDIO_BYTES = 16000 * 2 * 10    # no recording is longer than 10 s
+STREAM_PIECE_TIMEOUT_S = 2.0        # a recording in pieces: each piece arrives within this
 SENSOR_KEYS = ("temp", "hum", "light")
 
 
@@ -379,6 +381,24 @@ class DostLink:
         del self._buf[:n]
         return data
 
+    def _read_stream(self) -> bytes | None:
+        """A recording sent in pieces (protocol 4): a 2-byte length (little-endian) and that
+        many bytes, until a length of 0. None if it stops arriving or is impossibly long."""
+        pcm = bytearray()
+        while True:
+            head = self._read_exact(2, timeout=STREAM_PIECE_TIMEOUT_S)
+            if head is None:
+                return None
+            n = head[0] | head[1] << 8
+            if n == 0:
+                return bytes(pcm)
+            if n % 2 or len(pcm) + n > MAX_AUDIO_BYTES:
+                return None
+            piece = self._read_exact(n, timeout=STREAM_PIECE_TIMEOUT_S)
+            if piece is None:
+                return None
+            pcm += piece
+
     def _handle(self, line: bytes):
         msg = parse_line(line)
         if msg is None:
@@ -432,9 +452,18 @@ class DostLink:
             if self.on_touch:
                 self.on_touch()
 
+        elif t == "audio" and msg.get("stream") is True:
+            rate = msg.get("rate", 16000)
+            pcm = self._read_stream()
+            if pcm is None:
+                log.warning("sound clip cut short")
+                return
+            if self.on_audio:
+                self.on_audio(pcm, int(rate))
+
         elif t == "audio":
             n, rate = msg.get("bytes"), msg.get("rate", 16000)
-            if not isinstance(n, int) or n <= 0 or n > 16000 * 2 * 10:
+            if not isinstance(n, int) or n <= 0 or n > MAX_AUDIO_BYTES:
                 return
             # ~1 s to send 3 s of sound at 921600 baud; allow plenty more
             pcm = self._read_exact(n, timeout=n / 16000 + 5)

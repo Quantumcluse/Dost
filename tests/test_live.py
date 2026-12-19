@@ -147,7 +147,7 @@ def test_touch_stops_speech_and_listens(core):
 def test_touch_while_a_clip_is_answered_does_not_record(core, monkeypatch):
     """A second touch while the last clip is still being turned into words would record
     Dost's own answer, so it is ignored."""
-    core.cfg["voice"]["listen_s"] = 1
+    core.cfg["voice"].update(listen_s=1, until_quiet=False)
     monkeypatch.setattr(linkmod, "MIN_TOUCH_GAP_S", 0)   # the real recording outlasts the gap
     working = threading.Event()
 
@@ -159,7 +159,7 @@ def test_touch_while_a_clip_is_answered_does_not_record(core, monkeypatch):
     monkeypatch.setattr(stt, "transcribe", slow)
     listens = []
     real_listen = core.listen
-    monkeypatch.setattr(core, "listen", lambda sec=3: listens.append(sec) or real_listen(sec))
+    monkeypatch.setattr(core, "listen", lambda sec=3, **kw: listens.append(sec) or real_listen(sec, **kw))
     core.sim.touch()
     assert working.wait(5)
     core.sim.touch()                                   # while the clip is being worked out
@@ -168,6 +168,62 @@ def test_touch_while_a_clip_is_answered_does_not_record(core, monkeypatch):
     assert wait_for(lambda: core._hearing == 0)
     core.sim.touch()                                   # answered: the pad listens again
     assert wait_for(lambda: len(listens) == 2)
+
+
+def _clips(monkeypatch):
+    """Replaces Whisper with a stand-in that keeps the length of every clip, in ms."""
+    lengths = []
+
+    def keep(audio):
+        lengths.append(len(audio) * 1000 // (16000 * 2))
+        return "what is 12 times 7"
+
+    monkeypatch.setattr(stt, "transcribe", keep)
+    return lengths
+
+
+def test_touch_records_until_you_stop_talking(core, monkeypatch):
+    """Firmware with protocol 4 stops recording once you have been quiet for quiet_ms."""
+    core.cfg["voice"].update(until_quiet=True, listen_max_s=8, quiet_ms=300, wait_ms=4000)
+    core.sim.speech_ms = 1200                          # you talk for 1.2 s
+    lengths = _clips(monkeypatch)
+    t = time.monotonic()
+    core.sim.touch()
+    assert wait_for(lambda: lengths, 5)
+    assert lengths == [1500]                           # 1.2 s talking and 0.3 s quiet
+    assert time.monotonic() - t < 3                    # not the 8 s it may take at most
+    assert wait_for(lambda: core.last_decision.rule == "math_ok")
+
+
+def test_long_sentence_is_not_cut_at_3_seconds(core, monkeypatch):
+    core.cfg["voice"].update(until_quiet=True, listen_max_s=8, quiet_ms=300, wait_ms=4000)
+    core.sim.speech_ms = 4000
+    lengths = _clips(monkeypatch)
+    core.sim.touch()
+    assert wait_for(lambda: lengths, 8)
+    assert lengths == [4300]
+
+
+def test_older_firmware_records_listen_s(core, monkeypatch):
+    core.cfg["voice"].update(until_quiet=True, listen_s=1)
+    monkeypatch.setattr(core.link, "proto", 3)
+    sent = []
+    real_send = core.link.send
+    monkeypatch.setattr(core.link, "send", lambda cmd: sent.append(cmd) or real_send(cmd))
+    lengths = _clips(monkeypatch)
+    core.sim.touch()
+    assert wait_for(lambda: lengths, 5)
+    assert lengths == [1000]
+    assert [c for c in sent if c.get("cmd") == "listen"] == [{"cmd": "listen", "sec": 1}]
+
+
+def test_until_quiet_can_be_switched_off(core, monkeypatch):
+    core.cfg["voice"].update(until_quiet=False, listen_s=1)
+    core.sim.speech_ms = 3000
+    lengths = _clips(monkeypatch)
+    core.sim.touch()
+    assert wait_for(lambda: lengths, 5)
+    assert lengths == [1000]
 
 
 def test_recording_that_never_arrives(core, monkeypatch):
@@ -404,3 +460,24 @@ def test_a_page_that_stops_reading_gets_a_fresh_state(core):
         assert sub.overflowed and sub.queue.qsize() <= 101
         core.hub.unsubscribe(sub)
     asyncio.run(run())
+
+
+def test_no_countdown_while_listening_until_quiet(core):
+    core.cfg["voice"].update(until_quiet=True, listen_max_s=8, quiet_ms=300, wait_ms=1000)
+    core.sim.touch()
+    assert wait_for(lambda: core.activity == "listening")
+    assert core.state()["listen_until"] is None        # "Speak now", not "8 s left"
+
+
+def test_the_mood_is_shown_and_never_changes_an_answer(core, monkeypatch):
+    monkeypatch.setattr(core.mood, "hour", lambda: 14)
+    assert core.state()["mood"] == "calm"
+    calm = core.handle_text("what is 12 times 7")
+    for _ in range(3):
+        core.mood.feel("joke_answer", "laugh")
+    assert core.state()["mood"] == "cheerful"
+    cheerful = core.handle_text("what is 12 times 7")
+    assert (calm["answer"], calm["face"], calm["rule"]) == (cheerful["answer"], cheerful["face"],
+                                                            cheerful["rule"])
+    core.cfg["mood"]["enabled"] = False
+    assert core.state()["mood"] == "calm"

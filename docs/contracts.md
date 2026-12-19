@@ -16,7 +16,7 @@ anything here without all three of us agreeing.
 - USB serial at **921600 baud**.
 - Each message is **one line of JSON** ending in `\n`.
 - The only exception is the sound clip: its JSON line is followed straight away by
-  exactly `bytes` raw bytes of sound.
+  exactly `bytes` raw bytes of sound (or, since protocol 4, by the sound in pieces).
 
 ### Dost → laptop
 
@@ -70,6 +70,25 @@ Only additions, like protocol 2.
 - The laptop sends the nearest older face while `proto` is below 3: `saathi` → `neutral`,
   `saathi_read` and `saathi_think` and `transform` → `thinking`, `saathi_write` → `curious`,
   `saathi_smug` → `smug`, `saathi_shock` → `confused`.
+
+### Protocol 4 (firmware 3.2.0): recording until you stop talking
+
+Only additions, like protocol 2.
+
+- Dost sends `"proto":4`.
+- Listen may carry `"quiet_ms"` and `"wait_ms"`:
+  `{"id":45,"cmd":"listen","sec":8,"quiet_ms":900,"wait_ms":4000}`. Dost then records until
+  you have spoken and then been quiet for `quiet_ms`, or until nothing was said for
+  `wait_ms` (default 4000), and never longer than `sec` (at most 8). Without `quiet_ms`,
+  Listen works as before.
+- Such a recording is sent in pieces: `{"t":"audio","rate":16000,"stream":true}`, then
+  pieces of a 2-byte length (little-endian, an even number) followed by that many bytes of
+  the same PCM, and a length of 0 at the end. Dost sends nothing else until the end.
+- Speech is judged above 300 Hz (the mic drifts slowly and the mains hum): three times louder
+  than the quietest moment so far, and at least 40. The first 256 ms are not judged.
+- The laptop sends `quiet_ms` only while `proto` is 4 or more, and only for Dost's own mic
+  (`voice.until_quiet` in `app/config.yaml`).
+- After a touch is sent, the pad must be let go before the next one counts.
 
 ### Allowed values
 

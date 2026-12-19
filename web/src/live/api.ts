@@ -1287,6 +1287,11 @@ export interface components {
              * @enum {string}
              */
             mode: "dost" | "saathi";
+            /**
+             * Mood
+             * @enum {string}
+             */
+            mood: "cheerful" | "proud" | "sleepy" | "calm" | "quiet";
         };
         /** TextIn */
         TextIn: {

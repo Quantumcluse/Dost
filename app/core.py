@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from app import (beat, db, events, fusion, games, idle, intent, jokes, lines, link, memory, presence, saathi,
+from app import (beat, db, events, fusion, games, idle, intent, jokes, lines, link, memory, mood, presence, saathi,
                  settings, simulator, spotify, stt, timers, weather, wellbeing)
 from app.companion import Companion, Layer
 from app.voice import Voice
@@ -104,6 +104,7 @@ class Core:
         self.hub = events.Hub()
         self.companion = Companion(fusion.rest_look(cfg))
         self.idle = idle.IdleDirector(cfg["idle"]["liveliness"])
+        self.mood = mood.Mood(cfg.get("mood"))
         self.presence = presence.Presence(cfg["presence"]["away_min"])
         self.lines = lines.Lines(APP_DIR / "lines.yaml")
         self.problems: dict[str, str] = {}
@@ -344,6 +345,8 @@ class Core:
         log.info("pad touched, listening on the %s mic", voice["mic"])
         if voice["mic"] == "laptop":
             self.listen_laptop(voice["listen_s"])
+        elif voice.get("until_quiet") and self.link.proto >= 4:
+            self.listen(voice["listen_max_s"], quiet_ms=voice["quiet_ms"], wait_ms=voice["wait_ms"])
         else:
             self.listen(voice["listen_s"])
 
@@ -406,14 +409,22 @@ class Core:
             log.warning("transcribe failed: %s", e)
         return None
 
-    def listen(self, sec: int = 3) -> int | None:
-        """Asks Dost to record. The clip arrives in _on_audio."""
+    def listen(self, sec: int = 3, quiet_ms: int | None = None, wait_ms: int | None = None) -> int | None:
+        """Asks Dost to record. The clip arrives in _on_audio. With quiet_ms (firmware with
+        protocol 4) he stops by himself once you have been quiet that long, and sec is only
+        the longest it may take."""
         self.hush()             # or he would hear himself
+        cmd = {"cmd": "listen", "sec": sec}
+        if quiet_ms is not None:
+            cmd["quiet_ms"] = int(quiet_ms)
+            if wait_ms is not None:
+                cmd["wait_ms"] = int(wait_ms)
         with self._lock:
             self._dost_records = True
-            self._listen_until = time.time() + sec
+            # stopping when you do: no countdown to show, only the longest it may take
+            self._listen_until = 0.0 if quiet_ms is not None else time.time() + sec
             self.companion.claim(Layer.LISTENING, fusion.listening_look("dost"), sec + AUDIO_LATE_S)
-            cmd_id = self.link.send({"cmd": "listen", "sec": sec})
+            cmd_id = self.link.send(cmd)
             self._update()
         return cmd_id
 
@@ -754,6 +765,7 @@ class Core:
                command: str, confidence: float, answer, error: str | None = None) -> dict:
         """Shows the decision, waits until the desk shows it too, logs it and says it."""
         self._line(decision)
+        self.mood.feel(decision.rule, decision.face)     # after the line: said in the old mood
         with self._lock:
             self.last_command_at = time.monotonic()
             self.idle.busy(problem=bool(error) or decision.face == "confused")
@@ -1049,11 +1061,17 @@ class Core:
         if aloud:
             self.say(d.say, STYLES.get(d.rule, "notice"))
 
+    def mood_now(self) -> str:
+        """The mood of the day (app/mood.py), or calm when it is switched off."""
+        return self.mood.name if self.cfg.get("mood", {}).get("enabled", True) else "calm"
+
     def _line(self, d: fusion.Decision):
-        """One of the ways to say it, with your name where there is a line for that."""
+        """One of the ways to say it, with your name where there is a line for that, and in
+        the mood of the day where there is a line for that."""
         name = self.memory.name
         if d.say:
-            d.say = self.lines.pick(d.rule, d.say, **({"name": name} if name and d.rule in NAMED else {}))
+            d.say = self.lines.pick(d.rule, d.say, mood=self.mood_now(),
+                                    **({"name": name} if name and d.rule in NAMED else {}))
         if name and d.rule == "greeting" and d.text == "Hi!" and len(name) <= 12:
             d.text = f"Hi {name}!"
 
@@ -1280,6 +1298,7 @@ class Core:
             if not self.cfg["idle"]["moments"]:
                 return
             self.idle.liveliness = self.cfg["idle"]["liveliness"]
+            self.idle.mood = self.mood_now()
             moment = self.idle.next()
             if moment:
                 self.companion.claim(Layer.IDLE, *moment)
@@ -1455,7 +1474,7 @@ class Core:
                 # since V3
                 "activity": activity,
                 "layer": c.layer.name.lower(),
-                "listen_until": self._listen_until if activity == "listening" else None,
+                "listen_until": (self._listen_until or None) if activity == "listening" else None,
                 "speech": self.speech,
                 "music": {"playing": self.music_playing, "track": self.music_track,
                           "artist": None, "image": None, "device": None, "uri": None,
@@ -1475,4 +1494,5 @@ class Core:
                 "game": self.game.as_dict() if self.game else None,
                 "beat": self.beat.beat if self.music_playing and self.mode == "dost" else None,
                 "mode": self.mode,
+                "mood": self.mood_now(),
             }

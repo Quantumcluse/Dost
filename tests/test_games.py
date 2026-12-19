@@ -92,7 +92,7 @@ def test_the_pad_plays_during_a_game(core, monkeypatch):  # noqa: F811
     assert r["command"] == "game" and core.game.kind == "rps"
     assert core.companion.current().layer == Layer.GAME
     heard = []
-    monkeypatch.setattr(core, "listen", lambda *a: heard.append(a))
+    monkeypatch.setattr(core, "listen", lambda *a, **kw: heard.append(a))
     monkeypatch.setattr(core, "listen_laptop", lambda *a: heard.append(a))
     core._on_touch()                                 # one tap: rock
     assert heard == [] and core.game.phase == "counting"

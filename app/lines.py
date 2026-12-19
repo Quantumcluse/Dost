@@ -17,9 +17,15 @@ class Lines:
         self.rng = rng or random.Random()
         self._last: dict[str, str] = {}
 
-    def pick(self, rule: str, default: str = "", **parts) -> str:
-        """Another line than last time. Lines with {parts} are only used when given them."""
+    def pick(self, rule: str, default: str = "", mood: str | None = None, **parts) -> str:
+        """Another line than last time. Lines with {parts} are only used when given them.
+        With a mood that has its own lines ("greeting@cheerful"), those are picked two times
+        in three."""
         options = [o for o in self.lines.get(rule) or [] if ("{" in o) == bool(parts)]
+        if mood:
+            moody = [o for o in self.lines.get(f"{rule}@{mood}") or [] if ("{" in o) == bool(parts)]
+            if moody and (not options or self.rng.random() < 2 / 3):
+                options = moody
         fresh = [o for o in options if o != self._last.get(rule)] or options
         if not fresh:
             return default
@@ -28,4 +34,5 @@ class Lines:
 
     def fixed(self) -> list[tuple[str, str]]:
         """(rule, line) for every line without {parts}, to prepare the voice in advance."""
-        return [(rule, o) for rule, options in self.lines.items() for o in options if "{" not in o]
+        return [(rule.split("@")[0], o) for rule, options in self.lines.items()
+                for o in options if "{" not in o]

@@ -31,8 +31,11 @@ class FakeSerial:
     """A serial-like object (read, write, in_waiting, close) that acts like Dost."""
 
     def __init__(self, temp: float = 24.0, hum: float = 45.0, light: int = 2300,
-                 reading_every_s: float = 1.0, noise: bool = True, proto: int = 3):
-        self.proto = proto          # 1: the firmware before V3; 2: before Saathi
+                 reading_every_s: float = 1.0, noise: bool = True, proto: int = 4):
+        self.proto = proto          # 1: the firmware before V3; 2: before Saathi; 3: before
+                                    # recording until quiet
+        self.speech_ms = 0          # how long the pretend person talks when Dost listens until
+                                    # quiet (0: says nothing)
         self.room = {"temp": temp, "hum": hum, "light": light}
         self.reading_every_s = reading_every_s
         self.noise = noise
@@ -202,7 +205,10 @@ class FakeSerial:
 
     def _listen(self, msg: dict):
         sec = msg.get("sec", 3)
-        sec = max(1, min(5, sec if isinstance(sec, int) else 3))
+        sec = sec if isinstance(sec, int) else 3
+        if self.proto >= 4 and isinstance(msg.get("quiet_ms"), int):
+            return self._listen_until_quiet(max(1, min(8, sec)), msg)
+        sec = max(1, min(5, sec))
         before = self.face
         self.face = "listening"
         if isinstance(msg.get("id"), int):
@@ -214,6 +220,31 @@ class FakeSerial:
             self.face = before
 
         threading.Timer(sec, finish).start()
+
+    def _listen_until_quiet(self, sec: int, msg: dict):
+        """Like the firmware: sound in pieces, ending once the pretend person has been quiet
+        for quiet_ms, after wait_ms if they say nothing, or after sec."""
+        quiet_ms = max(200, msg["quiet_ms"])
+        wait_ms = msg.get("wait_ms", 4000)
+        wait_ms = max(1000, wait_ms if isinstance(wait_ms, int) else 4000)
+        ms = self.speech_ms + quiet_ms if self.speech_ms else wait_ms
+        ms = min(ms, sec * 1000)
+        before = self.face
+        self.face = "listening"
+        if isinstance(msg.get("id"), int):
+            self._emit({"t": "ack", "id": msg["id"]})
+
+        def finish():
+            n = ms * AUDIO_RATE // 1000 * 2
+            pieces = bytearray()
+            for i in range(0, n, 512):
+                size = min(512, n - i)
+                pieces += size.to_bytes(2, "little") + bytes(size)
+            pieces += b"\x00\x00"
+            self._emit({"t": "audio", "rate": AUDIO_RATE, "stream": True}, raw=bytes(pieces))
+            self.face = before
+
+        threading.Timer(ms / 1000, finish).start()
 
 
 # ---------------------------------------------------------------------------

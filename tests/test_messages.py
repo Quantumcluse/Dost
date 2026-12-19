@@ -209,6 +209,39 @@ def test_full_clip_in_one_read_is_kept(rig):
     assert ev["audio"][0] == (pcm, 16000)
 
 
+def _pieces(pcm: bytes, size: int = 512) -> bytes:
+    out = b"".join(len(pcm[i:i + size]).to_bytes(2, "little") + pcm[i:i + size]
+                   for i in range(0, len(pcm), size))
+    return out + b"\x00\x00"
+
+
+def test_clip_in_pieces_is_joined(rig):
+    sim, link, ev = rig
+    pcm = bytes(range(256)) * 150 + b"\x01\x02"     # not a whole number of pieces
+    sim.send_raw(b'{"t":"audio","rate":16000,"stream":true}\n' + _pieces(pcm))
+    assert wait_for(lambda: ev["audio"], 4)
+    assert ev["audio"][0] == (pcm, 16000)
+    n = len(ev["readings"])                          # and the link reads lines again
+    assert wait_for(lambda: len(ev["readings"]) > n)
+
+
+def test_clip_in_pieces_with_an_odd_piece_is_dropped(rig):
+    sim, link, ev = rig
+    sim.send_raw(b'{"t":"audio","rate":16000,"stream":true}\n' + b"\x03\x00abc\x00\x00")
+    time.sleep(0.5)
+    assert ev["audio"] == []
+    assert link.connected
+
+
+def test_listen_until_quiet_sends_pieces(rig):
+    sim, link, ev = rig
+    sim.speech_ms = 500
+    cmd_id = link.send({"cmd": "listen", "sec": 8, "quiet_ms": 300, "wait_ms": 4000})
+    assert link.wait_ack(cmd_id, 2) is not None
+    assert wait_for(lambda: ev["audio"], 4)
+    assert len(ev["audio"][0][0]) == 800 * 32        # 0.8 s at 16000 Hz, 2 bytes a sample
+
+
 def test_servo_field_is_accepted(rig):
     sim, link, _ = rig
     cmd_id = link.send({"face": "happy", "servo": 45})
