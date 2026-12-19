@@ -16,6 +16,8 @@ data/dost.db
 data/weather.json
 data/spotify.json
 data/spotify.tmp
+data/saathi.json
+data/saathi.tmp
 data/error.log
 *.db-wal
 *.db-shm
