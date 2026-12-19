@@ -3,7 +3,7 @@
 all-MiniLM-L6-v2 finds the example sentence in intents.yaml closest in meaning to
 what was said; how close it is becomes the confidence. Shortcut: a number plus a
 word like "plus" or "times" means it's math, "play ...", "pause" or "next song" means
-music, and "timer" or "focus session" means a timer.
+music, "timer" or "focus session" means a timer, and "what time is it" asks the time.
 
 Contract: understand(text) -> (command, confidence, answer)
 """
@@ -23,7 +23,15 @@ DEFAULT_INTENTS = APP_DIR / "intents.yaml"
 DEFAULT_MODEL = "all-MiniLM-L6-v2"
 
 COMMANDS = ("weather", "math", "emotion", "room_status", "greeting", "music", "joke", "timer",
-            "memory", "game", "unknown")
+            "memory", "game", "time", "deadlines", "attendance", "grades", "study", "unknown")
+
+# "what time is it", "what's the time", "tell me the time"
+_TIME = re.compile(r"\bwhat(?:'?s| is)? the time\b|\bwhat time is it\b|\btell me the time\b"
+                   r"|\bcurrent time\b|\btime (?:is it )?(?:now|right now)\b", re.I)
+
+
+def asks_time(text: str) -> bool:
+    return bool(_TIME.search(text or ""))
 
 # words that name a face for the "emotion" command
 EMOTION_WORDS = {
@@ -87,6 +95,8 @@ class IntentMatcher:
             return "memory", 1.0
         if games.parse(text):               # "play rock paper scissors" (before "play ...")
             return "game", 1.0
+        if asks_time(text):                 # "what time is it" (before timers: "time")
+            return "time", 1.0
         if timers.parse(text):              # "set a timer for ten minutes"
             return "timer", 1.0
         if math_solver.looks_like_math(text):

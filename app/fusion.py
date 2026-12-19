@@ -416,3 +416,109 @@ def timer_decision(action: str, kind: str, time_words: str, time_short: str, cfg
                         "for ten minutes.", led=off, rule="timer_how_long", reason="no time was given")
     return Decision(face="confused", text="No timer", say="No timer is running.", led=off,
                     rule="timer_none", reason="no timer is running")
+
+
+# ---------------------------------------------------------------------------
+# Saathi, the study personality (app/saathi.py)
+# ---------------------------------------------------------------------------
+
+MODES = ("dost", "saathi")
+SAATHI_FACES = ("saathi", "saathi_read", "saathi_think", "saathi_write", "saathi_smug", "saathi_shock")
+TRANSFORM_FACE = "transform"
+
+# In Saathi mode every face is drawn with his glasses on; these have no meaning of their own
+# there and become the nearest Saathi face. Faces not listed (asleep, listening...) stay.
+AS_SAATHI = {"neutral": "saathi", "happy": "saathi", "confused": "saathi_think",
+             "thinking": "saathi_think", "curious": "saathi_think", "smug": "saathi_smug",
+             "love": "saathi_smug", "sad": "saathi_shock", "angry": "saathi_shock",
+             "hot": "saathi_shock", "laugh": "saathi_smug", "joke": "saathi"}
+
+# What Saathi won't do, as it is named in "I do deadlines, not ..."
+DOST_THINGS = {"weather": "the weather", "emotion": "pulling faces", "room_status": "room readings",
+               "music": "music", "joke": "jokes", "game": "games", "memory": "remembering your stuff"}
+SAATHI_TOPICS = ("deadlines", "attendance", "grades", "study")
+SAATHI_TOPIC_SAID = {"deadlines": "deadlines", "attendance": "attendance", "grades": "grades",
+                     "study": "study plans"}
+
+
+def in_mode(face: str, mode: str) -> str:
+    """The face as the current personality shows it."""
+    return AS_SAATHI.get(face, face) if mode == "saathi" else face
+
+
+def saathi_rest(cfg: dict, text: str = "") -> Decision:
+    return Decision(face="saathi", led=_led(cfg, "saathi"), text=text, buzz="none",
+                    rule="rest_saathi", reason="Saathi is studying")
+
+
+def saathi_answer(reply, cfg: dict) -> Decision:
+    """A reply from app/saathi.py; the screen shows its first page."""
+    return Decision(face=reply.face, text=reply.pages[0] if reply.pages else "", say=reply.say,
+                    buzz="short", led=_led(cfg, "saathi"), rule=reply.rule, reason=reply.reason)
+
+
+def saathi_page(text: str, face: str, rule: str, cfg: dict) -> Decision:
+    return Decision(face=face, text=text, buzz="none", led=_led(cfg, "saathi"), rule=rule,
+                    reason="the next page")
+
+
+def transform_look(to: str, cfg: dict) -> Decision:
+    """The transformation itself: the firmware and the interface animate it."""
+    return Decision(face=TRANSFORM_FACE, text="", buzz="alert" if to == "saathi" else "double",
+                    led=_led(cfg, "saathi" if to == "saathi" else "fun"), rule=f"transform_{to}",
+                    reason=f"transforming into {'Saathi' if to == 'saathi' else 'Dost'}")
+
+
+def transformed(to: str, cfg: dict) -> Decision:
+    """Right after the transformation: the new personality says hello."""
+    if to == "saathi":
+        return Decision(face="saathi_smug", text="Saathi mode", led=_led(cfg, "saathi"),
+                        say="Saathi online. Let's see how far behind you are.",
+                        rule="saathi_online", reason="Saathi mode on")
+    return face_light(Decision(face="happy", text="Dost is back!", led=_led(cfg, "off"),
+                               say="Phew, Dost is back. The fun one.", rule="dost_online",
+                               reason="Dost mode on"), cfg)
+
+
+def already(mode: str, cfg: dict) -> Decision:
+    if mode == "saathi":
+        return Decision(face="saathi_smug", text="Still Saathi", led=_led(cfg, "saathi"),
+                        say="I'm already Saathi. Try to keep up.", rule="saathi_already",
+                        reason="already in Saathi mode")
+    return Decision(face="smug", text="Still Dost", led=_led(cfg, "off"),
+                    say="I'm already Dost. Did you miss me that much?", rule="dost_already",
+                    reason="already in Dost mode")
+
+
+def saathi_only(topic: str, say: str, cfg: dict) -> Decision:
+    """Dost is asked something only Saathi knows."""
+    return Decision(face="confused", text="Ask Saathi", buzz="double", led=_led(cfg, "off"),
+                    say=say, rule="saathi_only",
+                    reason=f"{topic} is Saathi's job; say \"study mode on\"")
+
+
+def dost_only(command: str, say: str, cfg: dict) -> Decision:
+    """Saathi is asked something only Dost does."""
+    return Decision(face="saathi_smug", text="Ask Dost", buzz="double", led=_led(cfg, "saathi"),
+                    say=say, rule="dost_only",
+                    reason=f"{command} is Dost's job; say \"transform to Dost\"")
+
+
+def saathi_greeting(cfg: dict) -> Decision:
+    return Decision(face="saathi_smug", text="Hi. Study time.", buzz="short", led=_led(cfg, "saathi"),
+                    say="Oh, it's you. Hello. Shouldn't you be studying?", rule="saathi_greeting",
+                    reason="a greeting in Saathi mode")
+
+
+def saathi_unsure(cfg: dict) -> Decision:
+    return Decision(face="saathi_think", text="Say that again?", buzz="double",
+                    led=_led(cfg, "saathi"), say="Say that again, slowly. I'm a nerd, not a mind reader.",
+                    rule="saathi_low_confidence", reason="not something Saathi understood")
+
+
+def time_decision(now, cfg: dict) -> Decision:
+    h = now.hour % 12 or 12
+    text = f"{h}:{now.minute:02d} {'AM' if now.hour < 12 else 'PM'}"
+    return Decision(face="happy", text=text, buzz="short", led=_led(cfg, "off"),
+                    say=f"It's {h}:{now.minute:02d} {'a m' if now.hour < 12 else 'p m'}.",
+                    rule="time", reason="the laptop's clock")

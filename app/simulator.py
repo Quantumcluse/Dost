@@ -18,8 +18,11 @@ import threading
 import time
 
 FACES = {"happy", "sad", "sleepy", "confused", "hot", "neutral", "listening", "offline",
-         "angry", "music", "joke", "laugh", "smug", "curious", "thinking", "love"}
-FACES_V1 = FACES - {"smug", "curious", "thinking", "love"}      # the firmware before V3
+         "angry", "music", "joke", "laugh", "smug", "curious", "thinking", "love",
+         "saathi", "saathi_read", "saathi_think", "saathi_write", "saathi_smug", "saathi_shock",
+         "transform"}
+FACES_V2 = {f for f in FACES if not f.startswith("saathi") and f != "transform"}   # before Saathi
+FACES_V1 = FACES_V2 - {"smug", "curious", "thinking", "love"}      # the firmware before V3
 OFFLINE_AFTER_S = 10
 AUDIO_RATE = 16000
 
@@ -28,8 +31,8 @@ class FakeSerial:
     """A serial-like object (read, write, in_waiting, close) that acts like Dost."""
 
     def __init__(self, temp: float = 24.0, hum: float = 45.0, light: int = 2300,
-                 reading_every_s: float = 1.0, noise: bool = True, proto: int = 2):
-        self.proto = proto          # 1: behaves like the firmware before V3
+                 reading_every_s: float = 1.0, noise: bool = True, proto: int = 3):
+        self.proto = proto          # 1: the firmware before V3; 2: before Saathi
         self.room = {"temp": temp, "hum": hum, "light": light}
         self.reading_every_s = reading_every_s
         self.noise = noise
@@ -134,7 +137,7 @@ class FakeSerial:
             self._data.notify_all()
 
     def _boot(self) -> dict:
-        return {"t": "boot", "fw": "sim", "proto": 2} if self.proto >= 2 else {"t": "boot"}
+        return {"t": "boot", "fw": "sim", "proto": self.proto} if self.proto >= 2 else {"t": "boot"}
 
     def _reading(self) -> dict:
         r = self.room
@@ -182,7 +185,7 @@ class FakeSerial:
 
         face = msg.get("face")
         if face is not None:
-            known = FACES if self.proto >= 2 else FACES_V1
+            known = FACES if self.proto >= 3 else FACES_V2 if self.proto >= 2 else FACES_V1
             self.face = face if face in known else "neutral"
         if isinstance(msg.get("text"), str):
             self.text = msg["text"][:120]   # like the firmware: a joke can be long

@@ -63,8 +63,8 @@ def test_whisper_gets_the_planned_settings(model):
     (_, kw), = model.calls
     assert kw["beam_size"] == 1
     assert kw["initial_prompt"] == (
-        "Dost, weather, plus, minus, times, divided by, happy, sad, sleepy, "
-        "angry, joke, play, pause, Spotify")
+        "Dost, Saathi, study mode, weather, plus, minus, times, divided by, happy, sad, sleepy, "
+        "angry, joke, play, pause, Spotify, deadlines, attendance, GPA")
 
 
 def test_volume_is_evened_out(model):

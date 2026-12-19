@@ -64,6 +64,7 @@ led:
   dim:    [20, 20, 20]
   fun:    [120, 40, 160]       # jokes
   music:  [30, 90, 160]        # a song is playing
+  saathi: [0, 70, 90]          # Saathi, the study personality, is on
 
 face_led:                      # these faces always light the LED in this colour
   happy: green
@@ -88,6 +89,12 @@ spotify:
   check_idle_s: 12             # and while nothing is playing
   open_player: true            # no Spotify open anywhere: open it on this laptop
   open_wait_s: 20              # how long to wait for it to come online
+
+saathi:                        # the study personality and the Saathi website (app/saathi.py)
+  page_s: 4                    # a long answer is shown one screen at a time, this long each
+  transform_s: 1.8             # how long the transformation takes
+  moment_min_s: 8              # Saathi changes expression (reading, writing, thinking) every
+  moment_max_s: 20             # this many seconds while nothing else is going on
 
 speak:                         # Dost's voice, read aloud by the laptop
   enabled: true

@@ -20,8 +20,8 @@ from pathlib import Path
 
 import yaml
 
-from app import (beat, db, events, fusion, games, idle, intent, jokes, lines, link, memory, presence, settings,
-                 simulator, spotify, stt, timers, weather, wellbeing)
+from app import (beat, db, events, fusion, games, idle, intent, jokes, lines, link, memory, presence, saathi,
+                 settings, simulator, spotify, stt, timers, weather, wellbeing)
 from app.companion import Companion, Layer
 from app.voice import Voice
 
@@ -34,6 +34,12 @@ log = logging.getLogger("dost")
 
 # faces the first firmware doesn't know -> the closest one it has
 OLD_FIRMWARE_FACE = {"thinking": "neutral", "curious": "neutral", "smug": "happy", "love": "happy"}
+# Firmware before protocol 3 has no Saathi faces: the nearest of its own
+NO_SAATHI_FACE = {"saathi": "neutral", "saathi_read": "thinking", "saathi_think": "thinking",
+                  "saathi_write": "curious", "saathi_smug": "smug", "saathi_shock": "confused",
+                  "transform": "thinking"}
+# What Dost keeps doing for himself when he hears a word that sounds like Saathi's topics
+DOST_KEEPS = ("memory", "game", "timer", "math", "music", "time")
 AUDIO_LATE_S = 4        # a recording may arrive this long after it should have ended
 QUICK_S = 0.25          # work faster than this shows no thinking face
 FIRST_WEATHER_S = 45    # the first look at the weather, after the start
@@ -164,6 +170,14 @@ class Core:
             redirect_uri=f"http://{api_cfg['host']}:{api_cfg['port']}/spotify/callback",
             opener=self._open_player,
             open_wait_s=cfg["spotify"]["open_wait_s"])
+        self.saathi = saathi.Saathi(data / "saathi.json")
+        self.mode = "dost"                  # or "saathi", the study personality
+        self._pages: list[str] = []         # a long Saathi answer, one screen at a time
+        self._page_i = 0
+        self._page_face = ""
+        self._page_rule = ""
+        self._page_at = 0.0
+        self._after_transform: tuple[float, str] | None = None
         self.music_playing = False
         self.music_track: str | None = None
         self.music_info: dict = {}
@@ -229,8 +243,11 @@ class Core:
             self._shown = None              # the firmware shows it, then puts the old face back
             return None
         msg = c.look.to_message()
+        msg["face"] = fusion.in_mode(msg["face"], self.mode)
         if c.look.face == "music":
             msg["text"] = ""                # the music face has no room for a title
+        if self.link.proto < 3:
+            msg["face"] = NO_SAATHI_FACE.get(msg["face"], msg["face"])
         if self.link.proto < 2:
             msg["face"] = OLD_FIRMWARE_FACE.get(msg["face"], msg["face"])
         key = (msg["face"], msg["text"], tuple(msg.get("led") or ()))
@@ -469,35 +486,197 @@ class Core:
         of speech (or now, for typed commands)."""
         t0 = t0 if t0 is not None else time.monotonic()
         self.hush()         # he stops talking when you do
+        step = saathi.page_word(text) if self.mode == "saathi" and self._pages else 0
+        if step:
+            return self._turn_page(step, text, source, t0)
+        to = saathi.transform_to(text)
+        if to:
+            return self.transform(to, source=source, text=text, t0=t0)
+        with self._lock:
+            self._pages = []                # a new question ends the old pages
+        if self.mode == "saathi":
+            asked = saathi.topic(text)
+            if asked:
+                return self._saathi_answer(asked, text, source, t0)
         joke = None
-        move = games.parse(text, self.game.kind if self.game else None)
+        move = games.parse(text, self.game.kind if self.game else None) if self.mode == "dost" else None
         if move:
             d = self.play(*move, source=None)
             return self._react(d, text, source, t0, "game", 1.0, None)
         with self._think("working out what you said"):
             with self._ai_lock:
                 command, confidence, answer = intent.understand(text)
-            with self._lock:
-                told = self.pending_joke if self._joke_waiting() else None
-                self.pending_joke = None
-            sure = confidence >= self.cfg["intent"]["confidence_min"]
-            if told and jokes.is_reveal(text) and (command in ("unknown", "joke") or confidence < 0.6):
-                # "what?" / "why?" / "I don't know" after a joke: the punchline
-                decision = fusion.joke_answer(told, self.cfg)
-                command, confidence, answer = "joke", 1.0, told["a"]
-            elif command == "timer":
-                decision = self._timer_command(text)
-            elif command == "memory":
-                decision = self._memory_command(text)
+            if self.mode == "saathi":
+                decision = None             # decided below, outside the thinking
             else:
-                wx = self.get_weather() if command == "weather" else None
-                joke = self.jokes.next() if command == "joke" and sure else None
-                music = self._music(answer or "play") if command == "music" and sure else None
-                decision = fusion.decide(command, confidence, answer, self.reading(),
-                                         self.cfg, weather=wx, joke=joke, music=music)
+                decision, joke, command, confidence, answer = \
+                    self._dost_decision(text, command, confidence, answer)
+        if decision is None:
+            return self._saathi_text(text, command, confidence, answer, source, t0)
         if decision.rule == "joke":
             self.pending_joke, self.pending_joke_at = joke, time.monotonic()
         return self._react(decision, text, source, t0, command, confidence, answer)
+
+    def _dost_decision(self, text: str, command: str, confidence: float, answer):
+        """What Dost does with a command. -> (decision, the joke told or None, and the command,
+        confidence and answer to log)"""
+        joke = None
+        with self._lock:
+            told = self.pending_joke if self._joke_waiting() else None
+            self.pending_joke = None
+        sure = confidence >= self.cfg["intent"]["confidence_min"]
+        # Saathi's topics: by meaning, or by their words unless Dost does it himself
+        asked = command if command in fusion.SAATHI_TOPICS and sure else \
+            saathi.topic(text) if command not in DOST_KEEPS else None
+        if told and jokes.is_reveal(text) and (command in ("unknown", "joke") or confidence < 0.6):
+            # "what?" / "why?" / "I don't know" after a joke: the punchline
+            decision = fusion.joke_answer(told, self.cfg)
+            command, confidence, answer = "joke", 1.0, told["a"]
+        elif asked:
+            decision = self._refuse("saathi_only", fusion.SAATHI_TOPIC_SAID[asked])
+        elif command == "time":
+            decision = fusion.time_decision(dt.datetime.now(), self.cfg)
+        elif command == "timer":
+            decision = self._timer_command(text)
+        elif command == "memory":
+            decision = self._memory_command(text)
+        else:
+            wx = self.get_weather() if command == "weather" else None
+            joke = self.jokes.next() if command == "joke" and sure else None
+            music = self._music(answer or "play") if command == "music" and sure else None
+            decision = fusion.decide(command, confidence, answer, self.reading(),
+                                     self.cfg, weather=wx, joke=joke, music=music)
+        return decision, joke, command, confidence, answer
+
+    # ----- Saathi, the study personality -----
+
+    def _refuse(self, rule: str, thing: str) -> fusion.Decision:
+        """Dost asked for Saathi's things, or Saathi for Dost's."""
+        default = (f"I don't do {thing}. Say study mode on for Saathi." if rule == "saathi_only"
+                   else f"I'm Saathi. I do deadlines, not {thing}. Say transform to Dost for that.")
+        say = self.lines.pick(rule, default, thing=thing)
+        say = say[:1].upper() + say[1:]
+        return (fusion.saathi_only if rule == "saathi_only" else fusion.dost_only)(thing, say, self.cfg)
+
+    def _saathi_text(self, text: str, command: str, confidence: float, answer, source: str,
+                     t0: float) -> dict:
+        """What Saathi does with a command: his topics, greetings, sums, the time and timers;
+        Dost's things are refused."""
+        sure = confidence >= self.cfg["intent"]["confidence_min"]
+        if command in fusion.SAATHI_TOPICS and sure:
+            return self._saathi_answer(command, text, source, t0, confidence)
+        if command == "greeting" and sure:
+            decision = fusion.saathi_greeting(self.cfg)
+        elif command == "math":
+            decision = fusion.decide(command, confidence, answer, self.reading(), self.cfg)
+        elif command == "time":
+            decision = fusion.time_decision(dt.datetime.now(), self.cfg)
+        elif command == "timer":
+            decision = self._timer_command(text)
+        elif command in fusion.DOST_THINGS and (sure or command in DOST_KEEPS):
+            decision = self._refuse("dost_only", fusion.DOST_THINGS[command])
+        else:
+            decision = fusion.saathi_unsure(self.cfg)
+        return self._react(decision, text, source, t0, command, confidence, answer)
+
+    def _saathi_answer(self, topic: str, text: str, source: str, t0: float,
+                       confidence: float = 1.0) -> dict:
+        """Asks the Saathi website and answers, one page of the small screen at a time."""
+        with self._think("asking Saathi"):
+            try:
+                reply = saathi.reply_for(topic, self.saathi.fetch(), text)
+                self._problem("saathi", None if not self.saathi.last_error else self.saathi.last_error)
+            except saathi.SaathiError as e:
+                reply = saathi.error_reply(e)
+                self._problem("saathi", None if e.code == "not_setup" else e.message)
+        result = self._react(fusion.saathi_answer(reply, self.cfg), text, source, t0, topic,
+                             confidence, reply.pages[0] if reply.pages else None)
+        if len(reply.pages) > 1:
+            with self._lock:
+                self._pages, self._page_i = list(reply.pages), 0
+                self._page_face, self._page_rule = reply.face, reply.rule
+                self._page_at = time.monotonic() + self.cfg["saathi"]["page_s"]
+        return result
+
+    def _page_look(self) -> fusion.Decision:
+        return fusion.saathi_page(self._pages[self._page_i], self._page_face, self._page_rule, self.cfg)
+
+    def _check_pages(self):
+        """Turns the pages of a long answer by itself."""
+        with self._lock:
+            if not self._pages:
+                return
+            c = self.companion.get(Layer.ANSWER)
+            if self.mode != "saathi" or c is None or c.look.rule != self._page_rule:
+                self._pages = []            # something else is showing now
+                return
+            if time.monotonic() < self._page_at:
+                return
+            if self._page_i + 1 >= len(self._pages):
+                self._page_at = float("inf")    # the last page stays like any answer
+                return
+            self._page_i += 1
+            last = self._page_i + 1 == len(self._pages)
+            page_s = self.cfg["saathi"]["page_s"]
+            self.companion.claim(Layer.ANSWER, self._page_look(),
+                                 self.cfg["idle"]["answer_s"] if last else page_s + 1)
+            self._page_at = time.monotonic() + page_s
+            self._update()
+
+    def _turn_page(self, step: int, text: str, source: str, t0: float) -> dict:
+        """"next" or "back" while a long answer is showing."""
+        with self._lock:
+            i = self._page_i + step
+            end = not 0 <= i < len(self._pages)
+            self._page_i = max(0, min(len(self._pages) - 1, i))
+            d = self._page_look()
+            page_s = self.cfg["saathi"]["page_s"]
+            self._page_at = time.monotonic() + page_s + 2     # a little longer: you asked for it
+        if end:
+            d.say = "That's everything." if step > 0 else "That's the first one."
+        result = self._react(d, text, source, t0, "page", 1.0, d.text)
+        return result
+
+    def transform(self, to: str, source: str = "window", text: str = "",
+                  t0: float | None = None) -> dict:
+        """Dost becomes Saathi (study mode), or Saathi becomes Dost again."""
+        t0 = t0 if t0 is not None else time.monotonic()
+        if to not in fusion.MODES:
+            raise ValueError(f"no personality called {to}")
+        heard = text or f"transform to {to}"
+        if to == self.mode:
+            return self._react(fusion.already(to, self.cfg), heard, source, t0, "transform", 1.0, to)
+        with self._lock:
+            self.mode = to
+            self._pages = []
+            self.pending_joke = None
+            if self.game:
+                self._end_game("transform")
+            self.companion.release(Layer.GAME, Layer.IDLE, Layer.JOKE, Layer.MANUAL)
+            if to == "saathi":
+                self.companion.release(Layer.MUSIC)
+            self.companion.claim(Layer.REST, self._rest_look())
+            self.idle.busy()
+        decision = fusion.transform_look(to, self.cfg)
+        result = self._react(decision, heard, source, t0, "transform", 1.0, to)
+        took = self.cfg["saathi"]["transform_s"]
+        with self._lock:
+            self.companion.claim(Layer.ANSWER, decision, took)
+            self._after_transform = (time.monotonic() + took, to)
+        log.info("now %s", "Saathi" if to == "saathi" else "Dost")
+        return result
+
+    def _check_transform(self):
+        """After the transformation, the new personality says hello."""
+        with self._lock:
+            if not self._after_transform or time.monotonic() < self._after_transform[0]:
+                return
+            to = self._after_transform[1]
+            self._after_transform = None
+            c = self.companion.get(Layer.ANSWER)
+            answered = c is not None and not c.look.rule.startswith("transform_")
+        if to == self.mode and not answered:       # a question asked meanwhile goes first
+            self._own_words(fusion.transformed(to, self.cfg), self.cfg["idle"]["answer_s"])
 
     def _open_player(self) -> str | None:
         return spotify.open_player() if self.cfg["spotify"]["open_player"] else None
@@ -591,9 +770,10 @@ class Core:
             else:
                 response_ms = round((acked - t0) * 1000, 1)
 
+        shown_face = fusion.in_mode(decision.face, self.mode)
         row = {
             "source": source, "heard": text, "command": command, "confidence": round(confidence, 3),
-            "answer": decision.say or decision.text, "rule": decision.rule, "face": decision.face,
+            "answer": decision.say or decision.text, "rule": decision.rule, "face": shown_face,
             "response_ms": response_ms, "error": error,
         }
         ts = db.now_iso()
@@ -603,7 +783,7 @@ class Core:
             "command": command,
             "confidence": confidence,
             "answer": answer,
-            "face": decision.face,
+            "face": shown_face,
             "text": decision.text,
             "say": decision.say,
             "rule": decision.rule,
@@ -837,7 +1017,7 @@ class Core:
     # ----- what Dost does on his own -----
 
     def _log_own(self, d: fusion.Decision):
-        self.db.insert_interaction(source="idle", rule=d.rule, face=d.face)
+        self.db.insert_interaction(source="idle", rule=d.rule, face=fusion.in_mode(d.face, self.mode))
         log.info("%s: %s", d.rule, d.reason)
 
     def _own_words(self, d: fusion.Decision, seconds: float, aloud: bool = True, picked: bool = False):
@@ -1002,7 +1182,7 @@ class Core:
     def _claim_music(self):
         """The music claim follows what Spotify plays. Needs _lock."""
         c = self.companion.get(Layer.MUSIC)
-        if not self.music_playing:
+        if not self.music_playing or self.mode == "saathi":
             self.companion.release(Layer.MUSIC)
         elif c is None or c.look.text != (self.music_track or ""):
             self.companion.claim(Layer.MUSIC, fusion.music_playing(self.music_track, self.cfg))
@@ -1072,8 +1252,16 @@ class Core:
             if layer > Layer.IDLE or self.speech or self._thinking:
                 self.idle.busy()
                 return
-            if layer == Layer.IDLE or not self.cfg["idle"]["moments"] or \
-                    (self.timer and self.timer.kind == "focus"):
+            if layer == Layer.IDLE or (self.timer and self.timer.kind == "focus"):
+                return
+            if self.mode == "saathi":         # always busy with something
+                sc = self.cfg["saathi"]
+                moment = self.idle.next_saathi((sc["moment_min_s"], sc["moment_max_s"]),
+                                               self.cfg["led"]["saathi"])
+                if moment:
+                    self.companion.claim(Layer.IDLE, *moment)
+                return
+            if not self.cfg["idle"]["moments"]:
                 return
             self.idle.liveliness = self.cfg["idle"]["liveliness"]
             moment = self.idle.next()
@@ -1117,6 +1305,8 @@ class Core:
         if self.timer and self.timer.left():
             left = timers.short(self.timer.left())
             text = f"Focus {left}" if self.timer.kind == "focus" else left
+        if self.mode == "saathi":
+            return fusion.saathi_rest(self.cfg, text)
         return fusion.rest_look(self.cfg, text)
 
     def _tick(self):
@@ -1137,6 +1327,8 @@ class Core:
             if look != self.companion.get(Layer.REST).look:
                 self.companion.claim(Layer.REST, look)
         self._check_light()
+        self._check_transform()
+        self._check_pages()
         self._check_idle()
         self._check_game()
         self._check_timer()
@@ -1233,7 +1425,7 @@ class Core:
                 # since the first version; the Streamlit dashboard reads these
                 "connected": self.link.connected,
                 "reading": self.link.last_reading,
-                "face": d.face,
+                "face": fusion.in_mode(d.face, self.mode),
                 "text": d.text,
                 "led": d.led,
                 "servo": d.servo,
@@ -1265,5 +1457,6 @@ class Core:
                 "soon": self.memory.soon(),
                 "outside": self.outside,
                 "game": self.game.as_dict() if self.game else None,
-                "beat": self.beat.beat if self.music_playing else None,
+                "beat": self.beat.beat if self.music_playing and self.mode == "dost" else None,
+                "mode": self.mode,
             }

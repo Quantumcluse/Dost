@@ -101,3 +101,48 @@ sleep_nudge:
   - It's very late. Sleep would do you good. Bed?
   - It's the middle of the night. Your brain wants sleep. So do I.
   - Still up? Tomorrow will be easier after some sleep.
+
+# ----- Saathi, the study personality -----
+
+saathi_online:
+  - Saathi online. Let's see how far behind you are.
+  - Glasses on. Excuses off.
+  - Study mode. I'll be the responsible one, as usual.
+  - Saathi here. Your deadlines missed me.
+
+dost_online:
+  - Phew, Dost is back. The fun one.
+  - Glasses off! That was a lot of homework.
+  - Dost is back. Did Saathi bore you?
+  - Hello again! Let's never speak of deadlines.
+
+saathi_already:
+  - I'm already Saathi. Try to keep up.
+  - Still Saathi. The glasses didn't give it away?
+
+dost_already:
+  - I'm already Dost. Did you miss me that much?
+  - Still me. Still Dost. Still fun.
+
+saathi_greeting:
+  - Oh, it's you. Hello. Shouldn't you be studying?
+  - Hi. Quick question. Did you finish that assignment?
+  - Hello. I'd wave, but I'm holding a textbook.
+  - Hey. Nice to see you not on your phone.
+
+saathi_low_confidence:
+  - Say that again, slowly. I'm a nerd, not a mind reader.
+  - That wasn't a question I can grade. Try again?
+  - Hmm? Speak up. The library is quieter than you think.
+
+# {thing} is what was asked for, like "jokes" or "the weather"
+dost_only:
+  - I'm Saathi. I do deadlines, not {thing}. Say transform to Dost for that.
+  - "{thing}? In study mode? Bold. Say transform to Dost if you must."
+  - Sorry, {thing} is Dost's department. I only deal in deadlines and despair.
+
+# {thing} is the Saathi topic, like "deadlines"
+saathi_only:
+  - "{thing}? Never heard of them. I'm Dost. Say study mode on for the nerd."
+  - I don't do {thing}. That's Saathi's thing. Say study mode on.
+  - "{thing}? I'm the fun one. Say study mode on and Saathi will ruin your day."

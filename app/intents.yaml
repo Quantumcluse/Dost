@@ -133,6 +133,57 @@ joke:
   - be funny
   - one more joke
 
+# Saathi's topics. Dost (not in study mode) says these are Saathi's job.
+deadlines:
+  - what are my deadlines
+  - do I have anything due
+  - anything I need to submit soon
+  - what's due this week
+  - do I have any assignments pending
+  - any quizzes coming up
+  - what work is pending
+  - when is my next submission
+  - what do I have to hand in
+  - list my deadlines
+  - am I behind on anything
+  - what's coming up in my courses
+
+attendance:
+  - what's my attendance
+  - how is my attendance looking
+  - am I in danger of being barred
+  - how many classes can I still miss
+  - am I short on attendance anywhere
+  - which subjects am I absent too much in
+  - can I skip class tomorrow
+  - check my attendance
+  - am I in the danger zone
+  - is my attendance okay
+
+grades:
+  - what is my gpa
+  - what's my cgpa
+  - how are my grades
+  - what did I get last semester
+  - how are my marks
+  - how am I doing in my courses
+  - show my results
+  - what's my sgpa
+  - am I passing everything
+  - what's my weakest subject
+
+study:
+  - what should I study
+  - what should I study today
+  - what's on my study timetable
+  - when is my next study session
+  - what's my study plan
+  - which subject should I revise first
+  - what do I need to prepare for
+  - plan my studying
+  - what should I work on next
+  - help me decide what to study
+
 unknown:
   - set an alarm for seven
   - call my mom

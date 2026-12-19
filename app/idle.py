@@ -21,6 +21,16 @@ MOMENTS = {                 # face -> (how long, how often)
     "happy": (2.0, 2),
 }
 
+# Saathi, the study personality, is always busy with something: reading, writing, thinking,
+# and now and then a look over his glasses.
+SAATHI_MOMENTS = {
+    "saathi_read": (7.0, 5),
+    "saathi_write": (5.5, 4),
+    "saathi_think": (3.5, 3),
+    "saathi_smug": (2.2, 1),
+}
+SAATHI_QUIET_FIRST_S = 5
+
 
 class IdleDirector:
     def __init__(self, liveliness: str = "normal", rng: random.Random | None = None,
@@ -65,3 +75,24 @@ class IdleDirector:
         self._next = self._plan()
         return Decision(face=face, led=[0, 0, 0], rule=f"idle_{face}",
                         reason="nothing is going on"), MOMENTS[face][0]
+
+    def next_saathi(self, gap: tuple[float, float], led: list[int]) -> tuple[Decision, float] | None:
+        """Saathi's moments: more often, and never the same twice in a row. gap: seconds
+        between two of them."""
+        now = self.clock()
+        if now - self._quiet_since < SAATHI_QUIET_FIRST_S or now < self._next:
+            return None
+        choices = [m for m in SAATHI_MOMENTS if m != self._last]
+        if now - self._problem_at < AFTER_PROBLEM_S:
+            choices = [m for m in choices if m != "saathi_smug"]
+        face = self.rng.choices(choices, [SAATHI_MOMENTS[m][1] for m in choices])[0]
+        self._want, self._last = None, face
+        self._next = now + self.rng.uniform(*gap)
+        doing = {"saathi_read": "reading", "saathi_write": "writing", "saathi_think": "thinking",
+                 "saathi_smug": "looking over his glasses"}[face]
+        return Decision(face=face, led=list(led), rule=f"idle_{face}", reason=f"Saathi is {doing}"), \
+            SAATHI_MOMENTS[face][0]
+
+    def soon(self, seconds: float) -> None:
+        """The next moment comes after at most this long (a new personality starts)."""
+        self._next = min(self._next, self.clock() + seconds)
