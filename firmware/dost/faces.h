@@ -13,7 +13,7 @@ enum Face {
   FACE_OFFLINE,
   FACE_ANGRY,
   FACE_MUSIC,     // a song is playing: headphones, swaying head, notes
-  FACE_JOKE,      // no face: the joke fills the screen
+  FACE_JOKE,      // a winking face with the joke below (a very long joke fills the screen)
   FACE_LAUGH,     // laughing, with the punchline below
   FACE_SMUG,      // pleased with himself: half-closed eyes looking sideways
   FACE_CURIOUS,   // one big eye, raised eyebrow, looking up

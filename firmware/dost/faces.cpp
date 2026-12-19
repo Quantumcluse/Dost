@@ -74,7 +74,7 @@ static bool canBlink(Face f) {
 }
 
 static bool animated(Face f) {
-  return f == FACE_MUSIC || f == FACE_LAUGH || f == FACE_SMUG || f == FACE_THINKING ||
+  return f == FACE_MUSIC || f == FACE_JOKE || f == FACE_LAUGH || f == FACE_SMUG || f == FACE_THINKING ||
          f == FACE_LOVE || f == FACE_SAATHI_READ || f == FACE_SAATHI_THINK ||
          f == FACE_SAATHI_WRITE || f == FACE_SAATHI_SMUG || f == FACE_TRANSFORM;
 }
@@ -175,7 +175,7 @@ static int wrapLines(const char *s, char lines[][64], int maxLines) {
 }
 
 // The joke on its own, centred, in the biggest font that fits.
-static void drawJoke() {
+static void drawJokeTextOnly() {
   static char lines[6][64];
   u8g2.setFont(u8g2_font_7x13_tf);
   int lh = 14;
@@ -193,6 +193,59 @@ static void drawJoke() {
     int x = (128 - w) / 2;
     if (x < 0) x = 0;
     u8g2.drawUTF8(x, top + ascent + i * lh, lines[i]);
+  }
+}
+
+// A small cheeky face for the top of the screen while he tells a joke: one eye winks, the
+// other's eyebrow bobs up and down, and a lopsided grin (or a small talking mouth).
+static void drawJokeFace() {
+  int lift = (frame / 4) % 2 ? 2 : 0;   // the eyebrow goes up and down
+  // open eye with the raised eyebrow
+  u8g2.drawRBox(28, 9, 18, 14, 4);
+  for (int t = 0; t < 2; t++) u8g2.drawLine(25, 5 - lift + t, 49, 2 - lift + t);
+  // winking eye: a happy arc
+  for (int t = 0; t < 2; t++) {
+    u8g2.drawLine(82, 17 + t, 91, 10 + t);
+    u8g2.drawLine(91, 10 + t, 100, 17 + t);
+  }
+  if (talking) {
+    static const uint8_t OPEN[] = {2, 5, 3, 6, 3, 4, 6, 3, 5, 2, 4};
+    int h = OPEN[frame % sizeof(OPEN)];
+    u8g2.drawRBox(64 - 6, 24 - h / 2, 12, h, h > 3 ? 2 : 0);
+  } else {
+    // a grin pulled up on one side
+    u8g2.drawCircle(64, 20, 7, U8G2_DRAW_LOWER_LEFT | U8G2_DRAW_LOWER_RIGHT);
+    u8g2.drawCircle(64, 20, 6, U8G2_DRAW_LOWER_LEFT | U8G2_DRAW_LOWER_RIGHT);
+    u8g2.drawLine(71, 20, 74, 17);
+    u8g2.drawLine(70, 20, 73, 17);
+  }
+}
+
+// The joke: the cheeky face on top and the question under it. A question too long to fit
+// under the face fills the whole screen instead.
+static void drawJoke() {
+  static char lines[4][64];
+  const int top = 31;                    // the face uses the rows above this
+  u8g2.setFont(u8g2_font_6x10_tf);
+  int lh = 10;
+  int n = wrapLines(text, lines, 3);
+  if (n > 3) {
+    u8g2.setFont(u8g2_font_5x8_tf);
+    lh = 8;
+    n = wrapLines(text, lines, 4);
+    if (n > 4) {
+      drawJokeTextOnly();
+      return;
+    }
+  }
+  drawJokeFace();
+  int ascent = u8g2.getAscent();
+  int y0 = top + (64 - top - n * lh) / 2;
+  for (int i = 0; i < n; i++) {
+    int w = u8g2.getUTF8Width(lines[i]);
+    int x = (128 - w) / 2;
+    if (x < 0) x = 0;
+    u8g2.drawUTF8(x, y0 + ascent + i * lh, lines[i]);
   }
 }
 
