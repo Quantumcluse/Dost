@@ -113,6 +113,7 @@ class Core:
         self._dost_records = False          # the firmware draws its own listening face
         self._listen_until = 0.0
         self._thinking = 0
+        self._hearing = 0                   # clips still being turned into words and an answer
         self._published: dict | None = None
         self.speech: dict | None = None     # what is being said now
 
@@ -335,6 +336,10 @@ class Core:
         if self.game:                       # during a game the pad plays, it doesn't listen
             self.play("tap", source="pad")
             return
+        if self._hearing:
+            # the last clip isn't answered yet: recording now would catch his own answer
+            log.info("pad touched while the last clip is still being answered: ignored")
+            return
         voice = self.cfg["voice"]
         log.info("pad touched, listening on the %s mic", voice["mic"])
         if voice["mic"] == "laptop":
@@ -349,9 +354,18 @@ class Core:
             self._dost_records = False
             self._shown = None
             self._problem("microphone", None)
+            self._hearing += 1
         # on its own thread: the reader must stay free to receive the ack
-        threading.Thread(target=self.handle_audio, args=(pcm, "dost_mic", t0),
+        threading.Thread(target=self._hear_clip, args=(pcm, "dost_mic", t0),
                          name="dost-voice", daemon=True).start()
+
+    def _hear_clip(self, audio, source: str, t0: float):
+        """handle_audio() for a recorded clip; the caller has counted it in _hearing."""
+        try:
+            self.handle_audio(audio, source, t0)
+        finally:
+            with self._lock:
+                self._hearing -= 1
 
     # ----- speaking -----
 
@@ -432,7 +446,9 @@ class Core:
                     self.companion.release(Layer.LISTENING)
                 self._no_words("laptop_mic", t0, "laptop mic failed")
             else:
-                self.handle_audio(pcm, "laptop_mic", t0)
+                with self._lock:
+                    self._hearing += 1
+                self._hear_clip(pcm, "laptop_mic", t0)
 
         threading.Thread(target=run, name="dost-laptop-mic", daemon=True).start()
         return True

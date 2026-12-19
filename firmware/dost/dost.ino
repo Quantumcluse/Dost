@@ -13,6 +13,7 @@ static unsigned long lastTouchCheck = 0;
 static unsigned long lastTouchSent = 0;
 static bool touchSeen = false;   // first low reading seen
 static bool touchSentOnce = false;
+static bool touchHeld = false;   // sent for this touch: the pad must be let go before the next
 
 static void touchUpdate(unsigned long now) {
   if (now - lastTouchCheck < TOUCH_CHECK_MS) return;
@@ -21,8 +22,11 @@ static void touchUpdate(unsigned long now) {
   bool low = touchRead(PIN_TOUCH) < TOUCH_THRESHOLD;
   if (!low) {
     touchSeen = false;
+    touchHeld = false;
     return;
   }
+  // a finger still on the pad after a recording is the same touch, not a new one
+  if (touchHeld) return;
   // need two low readings in a row to count as a touch
   if (!touchSeen) {
     touchSeen = true;
@@ -33,6 +37,7 @@ static void touchUpdate(unsigned long now) {
   messagesSendTouch();
   lastTouchSent = now;
   touchSentOnce = true;
+  touchHeld = true;
 }
 
 void setup() {

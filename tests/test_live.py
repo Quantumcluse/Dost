@@ -144,6 +144,32 @@ def test_touch_stops_speech_and_listens(core):
     assert core.sim.face == "happy"
 
 
+def test_touch_while_a_clip_is_answered_does_not_record(core, monkeypatch):
+    """A second touch while the last clip is still being turned into words would record
+    Dost's own answer, so it is ignored."""
+    core.cfg["voice"]["listen_s"] = 1
+    monkeypatch.setattr(linkmod, "MIN_TOUCH_GAP_S", 0)   # the real recording outlasts the gap
+    working = threading.Event()
+
+    def slow(audio):
+        working.set()
+        time.sleep(0.6)
+        return "what is 12 times 7"
+
+    monkeypatch.setattr(stt, "transcribe", slow)
+    listens = []
+    real_listen = core.listen
+    monkeypatch.setattr(core, "listen", lambda sec=3: listens.append(sec) or real_listen(sec))
+    core.sim.touch()
+    assert working.wait(5)
+    core.sim.touch()                                   # while the clip is being worked out
+    assert wait_for(lambda: core.last_decision.rule == "math_ok")
+    assert len(listens) == 1
+    assert wait_for(lambda: core._hearing == 0)
+    core.sim.touch()                                   # answered: the pad listens again
+    assert wait_for(lambda: len(listens) == 2)
+
+
 def test_recording_that_never_arrives(core, monkeypatch):
     monkeypatch.setattr("app.core.AUDIO_LATE_S", 0)
     monkeypatch.setattr(core.sim, "_listen", lambda msg: None)
