@@ -55,8 +55,8 @@ export const FACES: Record<Face, Look> = {
   saathi_write: saathi({ eye: 28, gazeX: 5, gazeY: 8, bend: 0.05, wide: 20, smirk: 0.3, headY: 6, tilt: -4, armR: 55, elbowR: 70 }),
   saathi_smug: saathi({ eye: 40, lid: 0.4, pupil: 1, pupilX: 8, bend: 0.12, wide: 40, smirk: 1, brow: 1, browRight: -12, browTurn: -2, tilt: -5, perkR: 16 }),
   saathi_shock: saathi({ eye: 58, bend: 0, wide: 22, open: 0.7, headY: -6, brow: 1, browY: -10, sweat: 1, armL: 40, elbowL: 120, armR: 40, elbowR: 120, perk: 30, perkR: 30 }),
-  // the transformation: eyes squeezed, arms up, while the figure spins (styles/dost.css)
-  transform: look({ glyph: 1, bend: 0.4, wide: 30, open: 0.6, headY: -10, armL: 120, elbowL: 60, armR: 120, elbowR: 60, perk: 40, perkR: 40 }, "squeeze"),
+  // the transformation: a calm, pleased face while his hand fetches the glasses (rig.ts)
+  transform: look({ eye: 42, bend: 0.45, wide: 34, smirk: 0.2, brow: 0.5, browY: -4, perk: 10, perkR: 14 }),
 };
 
 /** What the virtual Dost does with the state. The face is always the one on the desk. */

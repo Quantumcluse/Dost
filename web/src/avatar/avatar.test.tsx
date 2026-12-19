@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { calm } from "../../e2e/fake";
 import { Dost } from "./Dost";
 import { FACES, lookFor, mouthAt, mouthPath, eyePath } from "./poses";
-import { Rig, type RigInput } from "./rig";
+import { Rig, type RigInput, SPECS_S, specsAt } from "./rig";
 
 const names = Object.keys(FACES) as (keyof typeof FACES)[];
 
@@ -56,5 +56,22 @@ describe("rig", () => {
     input.look = FACES.music;
     for (let i = 0; i < 240; i++) rig.step(1 / 60);
     expect(root.querySelector("[data-part=headphones]")!.getAttribute("opacity")).toBe("1");
+  });
+});
+
+describe("putting the glasses on", () => {
+  it("starts with the hand at rest and the glasses hidden in his pocket", () => {
+    const s = specsAt(0);
+    expect(s.w).toBe(0);
+    expect(s.seen).toBe(0);
+    expect(s.size).toBeLessThan(0.5);
+  });
+  it("ends with the glasses open on his face and the hand back at rest", () => {
+    const s = specsAt(SPECS_S);
+    expect(s).toMatchObject({ w: 0, seen: 1, size: 1, x: -142, y: -350 });
+  });
+  it("carries them up from the pocket to his face", () => {
+    const ys = [0.6, 0.8, 1, 1.12].map((u) => specsAt(u).y);
+    ys.slice(1).forEach((y, n) => expect(y).toBeLessThan(ys[n]));
   });
 });

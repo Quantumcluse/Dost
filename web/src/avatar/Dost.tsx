@@ -79,6 +79,7 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
         look: fixed.current ?? lookFor(state, link), speech: on && !fixed.current ? getSpeech() : null,
         ...(fixed.current ? { asleep: fixed.current.pose.zzz > 0, music: fixed.current.pose.headphones > 0, listening: fixed.current.pose.ears > 0 }
           : { asleep: on && state.face === "sleepy", music: on && state.face === "music", listening: on && state.face === "listening" }),
+        mode: on && !fixed.current ? state.mode : undefined,
         attend: getAttention(),
         stretching: on && !fixed.current && state.rule === "move_nudge",
         beat: on && !fixed.current ? state.beat : null,
@@ -175,6 +176,9 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
           <circle className="core-glow" cx="0" cy="-104" r="26" />
           <circle className="core-ring" cx="0" cy="-104" r="15" />
           <circle className="core" cx="0" cy="-104" r="9.5" />
+          {/* the pocket his glasses live in */}
+          <path className="pocket" d="M-56-94H-28C-28-80-31-71-42-71C-53-71-56-80-56-94Z" />
+          <path className="pocket-stitch" d="M-53-89H-31" />
         </g>
 
         <g data-part="scarf">
@@ -204,11 +208,13 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
           <g className="screen" transform="translate(0 -322) scale(1.3)">
             <FaceParts />
           </g>
-          <g className="glasses" data-on={focusing || studying || undefined} aria-hidden="true">
-            <g className="glasses-in">
-              {[-1, 1].map((s) => <rect key={s} className="lens" x={s * 56 - 42} y="-370" width="84" height="66" rx="24" />)}
-              <path className="frame-bridge" d="M-16-344C-8-354 8-354 16-344" />
-              <path className="frame-arm" d="M-98-350H-142M98-350H142" />
+          <g data-part="specs">
+            <g data-part="glasses" className="glasses" data-on={focusing || studying || undefined} aria-hidden="true">
+              <g className="glasses-in">
+                {[-1, 1].map((s) => <rect key={s} className="lens" x={s * 56 - 42} y="-370" width="84" height="66" rx="24" />)}
+                <path className="frame-bridge" d="M-16-344C-8-354 8-354 16-344" />
+                <path className="frame-arm" d="M-98-350H-142M98-350H142" />
+              </g>
             </g>
           </g>
           <g data-part="headphones" opacity="0">
@@ -227,6 +233,8 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
         </g>
 
         <g data-part="handR" className="hand-wrap"><Mitten /></g>
+        {/* his left hand again, in front of him, while it carries his glasses */}
+        <g data-part="handC" className="hand-wrap" opacity="0"><Mitten /></g>
       </g>
 
       <g className="extras" aria-hidden="true">

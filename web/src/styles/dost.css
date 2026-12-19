@@ -40,6 +40,8 @@
 .scarf-fold { fill: none; stroke: var(--scarf-lo); stroke-width: 3; stroke-linecap: round; opacity: .55; }
 .scarf-stripe { fill: none; stroke: var(--scarf-stripe); stroke-width: 6; }
 .fringe { fill: none; stroke: var(--scarf); stroke-width: 4; stroke-linecap: round; }
+.pocket { fill: var(--shell-lo); opacity: .55; stroke: var(--shell-line); stroke-width: 1.5; }
+.pocket-stitch { fill: none; stroke: var(--shell-hi); stroke-width: 2; stroke-dasharray: 4 4; stroke-linecap: round; }
 .knot { fill: var(--scarf-hi); stroke: var(--scarf-lo); stroke-width: 1.5; }
 
 .hand { fill: var(--shell); stroke: var(--shell-line); stroke-width: 1.5; }
@@ -78,29 +80,11 @@
 [data-face^=saathi] { --face: #8ff0e4; }
 [data-face=saathi_shock] { --face: #ffd38a; }
 
-/* the transformation: he spins once, a flash of light goes through the glass, and the
-   glasses drop on (or come off) as it ends */
-[data-face=transform] { --face: #ffffff; }
-[data-face=transform] .dost [data-part=float] { animation: transform-spin 1.8s cubic-bezier(.5, 0, .2, 1) both; transform-box: view-box; transform-origin: 0 -300px; }
-[data-face=transform] .screen { animation: transform-flash 1.8s ease-out both; }
-@keyframes transform-spin {   /* a spin, drawn as the body turning edge-on and round again */
-  0% { transform: none; }
-  12% { transform: translateY(-20px) scale(0, 1); }
-  24% { transform: translateY(-34px) scale(-1, 1); }
-  36% { transform: translateY(-42px) scale(0, 1); }
-  48% { transform: translateY(-46px) scale(1.06, 1.06); }
-  60% { transform: translateY(-46px) scale(0, 1.06); }
-  72% { transform: translateY(-36px) scale(1.04, 1.04); }
-  100% { transform: none; }
-}
-@keyframes transform-flash {
-  0%, 40% { filter: none; }
-  52% { filter: brightness(3) drop-shadow(0 0 30px #fff); }
-  100% { filter: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-face=transform] .dost [data-part=float], [data-face=transform] .screen { animation: none; }
-}
+/* the transformation: he takes his glasses out of his pocket and puts them on, or takes them
+   off and puts them away (avatar/rig.ts moves them); his face only lights up a little */
+[data-face=transform] { --face: #c9fbff; }
+.glasses[data-carried="1"] { opacity: 1; transition: none; }
+.glasses[data-carried="1"] .glasses-in { transform: none; transition: none; }
 
 .zzz { font: 600 40px var(--ui, sans-serif); fill: var(--ink); }
 .question { font: 600 64px var(--ui, sans-serif); fill: var(--scarf); }

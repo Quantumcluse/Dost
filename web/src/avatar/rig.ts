@@ -24,12 +24,41 @@ const SHOULDER = { x: 66, y: -158 };
 /** Faces that make him bounce a little when they arrive. */
 const BOUNCY = new Set(["happy", "laugh", "love", "joke", "smug"]);
 
+/**
+ * Putting his glasses on: his left hand goes to the pocket on his body, takes the folded glasses
+ * out, lifts them to his face and gives them a small push. Taking them off is the same, backwards.
+ * Each step: when (s), how much the hand follows (0 to 1), where the glasses are held, how much of
+ * them is seen and how unfolded they are.
+ */
+const POCKET = { x: -42, y: -84 }, TEMPLE = { x: -142, y: -350 };
+const SPECS: [number, number, { x: number; y: number }, number, number][] = [
+  [0, 0, POCKET, 0, 0.3],
+  [0.38, 1, POCKET, 0, 0.3],
+  [0.6, 1, { x: -50, y: -104 }, 1, 0.32],
+  [1.12, 1, TEMPLE, 1, 1],
+  [1.38, 1, { x: -142, y: -356 }, 1, 1],
+  [1.85, 0, TEMPLE, 1, 1],
+];
+export const SPECS_S = SPECS[SPECS.length - 1][0];
+const ease = (x: number) => x * x * (3 - 2 * x);
+/** The gesture at a moment, counted as if he were putting the glasses on. */
+export function specsAt(u: number) {
+  u = Math.max(0, Math.min(SPECS_S, u));
+  let n = 0;
+  while (n < SPECS.length - 2 && u > SPECS[n + 1][0]) n++;
+  const [t0, w0, p0, o0, s0] = SPECS[n], [t1, w1, p1, o1, s1] = SPECS[n + 1];
+  const k = ease((u - t0) / (t1 - t0)), mix = (a: number, b: number) => a + (b - a) * k;
+  return { w: mix(w0, w1), x: mix(p0.x, p1.x), y: mix(p0.y, p1.y), seen: mix(o0, o1), size: mix(s0, s1), look: u > 0.2 && u < 0.75 ? 1 : 0 };
+}
+
 export type RigInput = {
   look: Look;
   speech: { event: SpeechEvent; at: number } | null;
   asleep: boolean;
   music: boolean;
   listening: boolean;
+  /** Which personality he is in: a change to the transformation face puts his glasses on or takes them off. */
+  mode?: "dost" | "saathi";
   /** Where the interface would like him to look, if anywhere. */
   attend?: Attention;
   /** The beat of the song, heard by the program; without it he sways slowly, the same for every song. */
@@ -62,6 +91,8 @@ export class Rig {
   private twitchR = -9;
   private nextTwitch = 4;
   private reach = { a: 0, v: 0 };     // his hands going up over his head, for a stretch
+  private specs: { at: number; on: boolean } | null = null;    // putting his glasses on or taking them off
+  private carry: ReturnType<typeof specsAt> | null = null;
 
   constructor(svg: Element, private input: () => RigInput, private still = false) {
     svg.querySelectorAll<SVGElement>("[data-part]").forEach((e) => { this.part[e.dataset.part!] = e; });
@@ -69,7 +100,7 @@ export class Rig {
 
   /** Something quick is going on: draw every frame. Otherwise half of them are enough. */
   get lively() {
-    return this.blinkAt >= 0 || !!this.input().speech || Math.abs(this.hop.v) > 20 || Math.abs(this.tail.v) > 30 || this.reach.a > 0.02 || KEYS.some((k) => Math.abs(this.speed[k]) > (k in SMALL ? 0.4 : 12));
+    return this.blinkAt >= 0 || !!this.input().speech || Math.abs(this.hop.v) > 20 || Math.abs(this.tail.v) > 30 || this.reach.a > 0.02 || !!this.specs || KEYS.some((k) => Math.abs(this.speed[k]) > (k in SMALL ? 0.4 : 12));
   }
 
   /** Where the pointer is seen from his face, each way from -1 to 1. */
@@ -92,10 +123,23 @@ export class Rig {
     const awake = !i.asleep && i.look.pose.eye > 10;
     if (i.look !== this.lastLook) {                     // a new face: a small hop for the happy ones
       if (this.lastLook && BOUNCY.has(faceOf(i.look))) { this.speed.headY -= 60; this.hop.v -= 230; }
+      if (this.lastLook && i.look === FACES.transform && i.mode) this.specs = { at: t, on: i.mode === "saathi" };
       this.lastLook = i.look;
     }
+    this.carry = null;
+    if (this.specs) {
+      const gone = t - this.specs.at;
+      if (gone > SPECS_S + 0.8) this.specs = null;
+      else {
+        this.carry = specsAt(this.specs.on ? gone : SPECS_S - gone);
+        goal.gazeX -= this.carry.look * 6;                // he looks down at his pocket
+        goal.gazeY += this.carry.look * 10;
+        goal.headY += this.carry.look * 5;
+        goal.tilt += this.carry.look * 3;
+      }
+    }
     const waving = t - this.waveAt;
-    if (awake && waving >= 0 && waving < 1.8 && goal.glyph < 0.5 && goal.armR < 60) {
+    if (awake && !this.carry && waving >= 0 && waving < 1.8 && goal.glyph < 0.5 && goal.armR < 60) {
       goal.armR = 148 + Math.sin(waving * 11) * 16;
       goal.elbowR = -26;
       goal.bend = Math.max(goal.bend, 0.7);
@@ -261,9 +305,27 @@ export class Rig {
       const drift = this.still ? 0 : Math.sin(t * 2.1 + (m > 0 ? 1.7 : 0)) * 2.5;
       const yy = SHOULDER.y + ARM.upper * Math.cos(a * rad) + (ARM.fore + 8) * Math.cos(b * rad) + drift;
       const r = this.reach.a, lean = Math.sin(t * 1.2) * 26;      // up over his head, leaning with him
-      const hx = x + (m * 132 + lean - x) * r, hy = yy + (-505 + m * lean * 0.3 - yy) * r;
+      let hx = x + (m * 132 + lean - x) * r, hy = yy + (-505 + m * lean * 0.3 - yy) * r;
+      if (m < 0 && this.carry) {
+        const c = this.carry;
+        hx += (c.x - hx) * c.w;
+        hy += (c.y - hy) * c.w;
+      }
       this.set("hand" + side, "transform", `translate(${f(hx)} ${f(hy)}) rotate(${f(-m * b * (1 - r) + m * 160 * r)})${m > 0 ? " scale(-1 1)" : ""}`);
+      if (m < 0) {                                        // in front of him while it carries the glasses
+        const front = !!this.carry && this.carry.w > 0.04;
+        this.set("handL", "opacity", front ? 0 : 1);
+        this.set("handC", "opacity", front ? 1 : 0);
+        if (front) this.set("handC", "transform", `translate(${f(hx)} ${f(hy)}) rotate(${f(b)})`);
+      }
     }
+
+    // the glasses travel with his hand, folded small, and open as they reach his face
+    // once they are off and away, the glasses stay hidden while their own fade ends
+    const c = this.carry, held = !!c && !!this.specs && t - this.specs.at <= SPECS_S;
+    this.set("glasses", "data-carried", held ? 1 : 0);
+    this.set("specs", "opacity", c ? f(c.seen) : 1);
+    this.set("specs", "transform", c ? `translate(${f(c.x)} ${f(c.y)}) rotate(${f((1 - c.size) * 40)}) scale(${f(c.size)}) translate(${-TEMPLE.x} ${-TEMPLE.y})` : "");
 
     // the end of his scarf swings behind his movements
     this.set("tail", "transform", `translate(30 -152) rotate(${f(this.tail.a)})`);
