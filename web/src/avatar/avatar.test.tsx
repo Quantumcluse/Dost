@@ -8,7 +8,17 @@ import { Rig, type RigInput } from "./rig";
 const names = Object.keys(FACES) as (keyof typeof FACES)[];
 
 describe("poses", () => {
-  it("has one for every face the program knows", () => expect(names).toHaveLength(16));
+  it("has one for every face the program knows", () => expect(names).toHaveLength(23));
+  it("gives Saathi's faces, and only those, his glasses", () => {
+    expect(names.filter((n) => FACES[n].glasses)).toEqual(
+      ["saathi", "saathi_read", "saathi_think", "saathi_write", "saathi_smug", "saathi_shock"]);
+  });
+  it("puts the glasses on for a Saathi face", () => {
+    const { container } = render(<svg><Dost onPet={() => {}} look={FACES.saathi_read} still /></svg>);
+    expect(container.querySelector(".glasses")?.hasAttribute("data-on")).toBe(true);
+    const plain = render(<svg><Dost onPet={() => {}} look={FACES.happy} still /></svg>);
+    expect(plain.container.querySelector(".glasses")?.hasAttribute("data-on")).toBe(false);
+  });
   it("shows the face on the desk, and crosses when the program is gone", () => {
     expect(lookFor({ ...calm, face: "smug" }, "on")).toBe(FACES.smug);
     expect(lookFor(calm, "lost")).toBe(FACES.offline);

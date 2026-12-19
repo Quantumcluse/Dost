@@ -418,6 +418,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Mode
+         * @description Transforms Dost into Saathi (study mode), or back.
+         */
+        post: operations["change_mode_mode_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saathi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Saathi Settings
+         * @description The Saathi website and the student account it is read for.
+         */
+        get: operations["saathi_settings_saathi_get"];
+        /**
+         * Save Saathi
+         * @description Saves the site, the student account and the sync token (each only if given).
+         */
+        put: operations["save_saathi_saathi_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saathi/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Saathi
+         * @description Asks Saathi now, to see that the account and token work.
+         */
+        post: operations["check_saathi_saathi_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saathi/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget Saathi
+         * @description Forgets the sync token (the site and the account stay).
+         */
+        delete: operations["forget_saathi_saathi_token_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/focus": {
         parameters: {
             query?: never;
@@ -712,7 +796,7 @@ export interface components {
              * @example emotion
              * @enum {string}
              */
-            command: "weather" | "math" | "emotion" | "room_status" | "greeting" | "music" | "joke" | "timer" | "memory" | "game" | "unknown";
+            command: "weather" | "math" | "emotion" | "room_status" | "greeting" | "music" | "joke" | "timer" | "memory" | "game" | "time" | "deadlines" | "attendance" | "grades" | "study" | "unknown";
             reading: components["schemas"]["Reading"];
             /**
              * Confidence
@@ -868,6 +952,14 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** ModeIn */
+        ModeIn: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "dost" | "saathi";
+        };
         /** Music */
         Music: {
             /** Playing */
@@ -939,7 +1031,7 @@ export interface components {
              * @default neutral
              * @enum {string}
              */
-            face: "neutral" | "happy" | "sad" | "sleepy" | "confused" | "hot" | "listening" | "offline" | "angry" | "music" | "joke" | "laugh" | "smug" | "curious" | "thinking" | "love";
+            face: "neutral" | "happy" | "sad" | "sleepy" | "confused" | "hot" | "listening" | "offline" | "angry" | "music" | "joke" | "laugh" | "smug" | "curious" | "thinking" | "love" | "saathi" | "saathi_read" | "saathi_think" | "saathi_write" | "saathi_smug" | "saathi_shock" | "transform";
             /**
              * Text
              * @default
@@ -1000,7 +1092,7 @@ export interface components {
              * Face
              * @enum {string}
              */
-            face: "neutral" | "happy" | "sad" | "sleepy" | "confused" | "hot" | "listening" | "offline" | "angry" | "music" | "joke" | "laugh" | "smug" | "curious" | "thinking" | "love";
+            face: "neutral" | "happy" | "sad" | "sleepy" | "confused" | "hot" | "listening" | "offline" | "angry" | "music" | "joke" | "laugh" | "smug" | "curious" | "thinking" | "love" | "saathi" | "saathi_read" | "saathi_think" | "saathi_write" | "saathi_smug" | "saathi_shock" | "transform";
             /** Text */
             text: string;
             /** Say */
@@ -1017,6 +1109,45 @@ export interface components {
             buzz: string;
             /** Response Ms */
             response_ms: number | null;
+            /** Error */
+            error: string | null;
+        };
+        /** SaathiAccount */
+        SaathiAccount: {
+            /** Email */
+            email: string | null;
+            /** Name */
+            name: string | null;
+        };
+        /** SaathiIn */
+        SaathiIn: {
+            /**
+             * Url
+             * @example https://saathi-au.vercel.app
+             */
+            url?: string | null;
+            /**
+             * Email
+             * @example student@students.au.edu.pk
+             */
+            email?: string | null;
+            /**
+             * Token
+             * @description the sync token from Saathi's Settings
+             */
+            token?: string | null;
+        };
+        /** SaathiSettings */
+        SaathiSettings: {
+            /** Url */
+            url: string;
+            /** Email */
+            email: string | null;
+            /** Token Set */
+            token_set: boolean;
+            /** Configured */
+            configured: boolean;
+            account: components["schemas"]["SaathiAccount"] | null;
             /** Error */
             error: string | null;
         };
@@ -1108,7 +1239,7 @@ export interface components {
              * Face
              * @enum {string}
              */
-            face: "neutral" | "happy" | "sad" | "sleepy" | "confused" | "hot" | "listening" | "offline" | "angry" | "music" | "joke" | "laugh" | "smug" | "curious" | "thinking" | "love";
+            face: "neutral" | "happy" | "sad" | "sleepy" | "confused" | "hot" | "listening" | "offline" | "angry" | "music" | "joke" | "laugh" | "smug" | "curious" | "thinking" | "love" | "saathi" | "saathi_read" | "saathi_think" | "saathi_write" | "saathi_smug" | "saathi_shock" | "transform";
             /** Text */
             text: string;
             /** Led */
@@ -1151,6 +1282,11 @@ export interface components {
             outside: components["schemas"]["Weather"] | null;
             game: components["schemas"]["Game"] | null;
             beat: components["schemas"]["Beat"] | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "dost" | "saathi";
         };
         /** TextIn */
         TextIn: {
@@ -1949,6 +2085,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_mode_mode_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saathi_settings_saathi_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaathiSettings"];
+                };
+            };
+        };
+    };
+    save_saathi_saathi_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaathiIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaathiSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_saathi_saathi_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaathiSettings"];
+                };
+            };
+        };
+    };
+    forget_saathi_saathi_token_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaathiSettings"];
                 };
             };
         };

@@ -65,6 +65,7 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
   const led = useLive((l) => (l.link === "on" ? l.state?.led?.join(",") ?? "0,0,0" : "0,0,0"));
   const lit = led !== "0,0,0";
   const focusing = useLive((l) => !look && l.link === "on" && l.state?.timer?.kind === "focus");
+  const studying = useLive((l) => (look ? !!look.glasses : l.link === "on" && l.state?.mode === "saathi"));
 
   useEffect(() => {
     const el = root.current!;
@@ -203,7 +204,7 @@ export function Dost({ onPet, look, still }: { onPet: () => void; look?: Look; s
           <g className="screen" transform="translate(0 -322) scale(1.3)">
             <FaceParts />
           </g>
-          <g className="glasses" data-on={focusing || undefined} aria-hidden="true">
+          <g className="glasses" data-on={focusing || studying || undefined} aria-hidden="true">
             <g className="glasses-in">
               {[-1, 1].map((s) => <rect key={s} className="lens" x={s * 56 - 42} y="-370" width="84" height="66" rx="24" />)}
               <path className="frame-bridge" d="M-16-344C-8-354 8-354 16-344" />

@@ -4,6 +4,7 @@ import { useLive } from "../live/store";
 import { useAction, useLoad } from "../ui/hooks";
 import { Problem, Section } from "../ui/parts";
 import { SpotifyAccountForm } from "./Music";
+import { SaathiAccountForm, StudyMode } from "./Saathi";
 import { setPref, usePrefs } from "../ui/prefs";
 
 type Ctx = { v: Record<string, SettingValue>; save: (k: string, v: SettingValue) => void };
@@ -91,6 +92,10 @@ export function Settings() {
         <SpotifyAccountForm />
         <Switch id="spotify.open_player" label="Open Spotify when it's closed" c={c} />
         <Switch id="dance.to_the_beat" label="Dance to the beat" note="Hears the song's beat from this laptop's sound, in memory only" c={c} />
+      </Section>
+      <Section title="Saathi, study mode">
+        <StudyMode />
+        <SaathiAccountForm />
       </Section>
       <Section title="Room">
         <p className="quiet">{light === null ? "No light reading now." : `The light is ${light} now.`} Higher is brighter.</p>

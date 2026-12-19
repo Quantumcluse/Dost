@@ -25,9 +25,11 @@ export const REST = {
 };
 export type Pose = typeof REST;
 export type Glyph = "arch" | "squeeze" | "heart" | "cross";
-export type Look = { pose: Pose; glyph: Glyph };
+/** glasses: Saathi's faces, which are always drawn with his glasses on. */
+export type Look = { pose: Pose; glyph: Glyph; glasses?: boolean };
 
 const look = (change: Partial<Pose>, glyph: Glyph = "arch"): Look => ({ pose: { ...REST, ...change }, glyph });
+const saathi = (change: Partial<Pose>, glyph: Glyph = "arch"): Look => ({ ...look(change, glyph), glasses: true });
 
 export const FACES: Record<Face, Look> = {
   neutral: look({}),
@@ -46,6 +48,15 @@ export const FACES: Record<Face, Look> = {
   curious: look({ eye: 40, right: 1.28, pupil: 1, pupilX: 5, pupilY: -6, bend: 0.1, wide: 14, open: 0.28, brow: 0.6, browRight: -9, tilt: 10, lean: 4, headY: -4, perk: 18, perkR: 8 }),
   thinking: look({ pupil: 1, pupilX: 6, pupilY: -9, bend: 0, wide: 0, dots: 1, tilt: -6, armR: 70, elbowR: 220, perk: 2, perkR: -14 }),
   love: look({ glyph: 1, bend: 1, wide: 56, cheeks: 1, headY: -6, tilt: 4, armL: 70, elbowL: 218, armR: 70, elbowR: 218, perk: 18 }, "heart"),
+  // Saathi, the study personality: the same Dost with his glasses on
+  saathi: saathi({ eye: 40, bend: 0.12, wide: 30, smirk: 0.25, brow: 0.5, browY: -2 }),
+  saathi_read: saathi({ eye: 26, gazeX: -4, gazeY: 9, bend: 0.08, wide: 22, headY: 6, tilt: 3, armL: 62, elbowL: 96, armR: 62, elbowR: 96, perk: -4 }),
+  saathi_think: saathi({ pupil: 1, pupilX: 6, pupilY: -9, bend: 0, wide: 0, dots: 1, tilt: -6, armR: 70, elbowR: 220, perk: 2, perkR: -14 }),
+  saathi_write: saathi({ eye: 28, gazeX: 5, gazeY: 8, bend: 0.05, wide: 20, smirk: 0.3, headY: 6, tilt: -4, armR: 55, elbowR: 70 }),
+  saathi_smug: saathi({ eye: 40, lid: 0.4, pupil: 1, pupilX: 8, bend: 0.12, wide: 40, smirk: 1, brow: 1, browRight: -12, browTurn: -2, tilt: -5, perkR: 16 }),
+  saathi_shock: saathi({ eye: 58, bend: 0, wide: 22, open: 0.7, headY: -6, brow: 1, browY: -10, sweat: 1, armL: 40, elbowL: 120, armR: 40, elbowR: 120, perk: 30, perkR: 30 }),
+  // the transformation: eyes squeezed, arms up, while the figure spins (styles/dost.css)
+  transform: look({ glyph: 1, bend: 0.4, wide: 30, open: 0.6, headY: -10, armL: 120, elbowL: 60, armR: 120, elbowR: 60, perk: 40, perkR: 40 }, "squeeze"),
 };
 
 /** What the virtual Dost does with the state. The face is always the one on the desk. */

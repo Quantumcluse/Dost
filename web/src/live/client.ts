@@ -18,6 +18,8 @@ export type VoiceInfo = S["VoiceInfo"];
 export type AboutYou = S["AboutYou"];
 export type Focus = S["Focus"];
 export type Soon = S["Soon"];
+export type SaathiSettings = S["SaathiSettings"];
+export type Mode = State["mode"];
 export type SettingValue = string | number | boolean | null;
 export type SettingsReply = { values: Record<string, SettingValue>; defaults: Record<string, SettingValue> };
 export type SpotifyAccount = {
@@ -54,6 +56,7 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]
 export const get = <T>(path: string, signal?: AbortSignal) => ask<T>("GET", path, undefined, signal);
 export const post = <T>(path: string, body?: unknown) => ask<T>("POST", path, body);
 export const patch = <T>(path: string, body: unknown) => ask<T>("PATCH", path, body);
+export const put = <T>(path: string, body: unknown) => ask<T>("PUT", path, body);
 export const del = <T>(path: string) => ask<T>("DELETE", path);
 
 export const say = (text: string) => post<Result>("/infer/text", { text, source: "dashboard" });
