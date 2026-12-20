@@ -406,7 +406,8 @@ def test_rate_limit_is_respected(sp, fake, body, headers, low, high):
     assert sp.handle("next")["code"] == "rate_limited"
     assert sp.status(max_age=0)["code"] == "rate_limited"
     assert len(fake.calls) == n + 1             # asked once, then left Spotify alone
-    assert low <= sp._rest_until - time.monotonic() <= high
+    # 1 ms of slack: on Windows the clock may not move, and 2960.296 - 1160.296 is 1800.0000000000002.
+    assert low <= sp._rest_until - time.monotonic() <= high + 0.001
 
 
 def test_find_and_play_a_picked_song(sp, fake):
