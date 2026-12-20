@@ -1,5 +1,6 @@
 """The focus companion: sessions are kept, the totals are said and shown, and he dozes once."""
 
+import datetime as dt
 import time
 
 from app import timers
@@ -34,6 +35,9 @@ def test_a_finished_session_says_the_totals(core, monkeypatch):  # noqa: F811
     said = []
     own = core._own_words
     monkeypatch.setattr(core, "_own_words", lambda d, *a, **k: (said.append(d), own(d, *a, **k)))
+    # At noon both sessions fall on today; just after midnight the earlier one would be yesterday's.
+    noon = dt.datetime.combine(dt.date.today(), dt.time(12)).timestamp()
+    monkeypatch.setattr(time, "time", lambda: noon)
     core.db.add_focus(time.time() - 7200, time.time() - 5400, 1800, 1800, True)   # earlier today
     _started_ago(core, 1500, 1500)                                                # just finished
     core._check_timer()
