@@ -218,11 +218,11 @@ After uploading firmware 3.0.0 (this needs Hadi's go-ahead; the backup of the ol
 
 ## Licence
 
-The repo has no licence yet. `phonemizer` and `eSpeak NG`, which the new voice needs, are GPL 3.
-Using them yourself is fine. Giving away an `.exe` that contains them most likely means that all
-of Dost must be GPL 3 compatible. Two ways out: choose GPL 3, or give away a build without the
-voice (leave out `models/kitten-nano-0.8`; he then uses the Windows voice). Kitten's model is
-Apache 2.0.
+Dost's own code is MIT (see `LICENSE`). `phonemizer` and `eSpeak NG`, which the new voice needs,
+are GPL 3. Using them yourself is fine, and MIT code may be combined with them. But an `.exe` that
+contains them is most likely a combined work that must be given away under GPL 3 terms. To avoid
+that, give away a build without the voice (leave out `models/kitten-nano-0.8`; he then uses the
+Windows voice). Kitten's model is Apache 2.0.
 
 ## For Saad and Maryum
 
