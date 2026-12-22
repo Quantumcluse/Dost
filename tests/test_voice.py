@@ -40,7 +40,7 @@ def cfg():
 
 def make(cfg, tmp_path, *engines, player=None):
     return Voice(cfg, tmp_path, tmp_path / "cache", engines=list(engines),
-                 player=player or (lambda *a: True))
+                 player=player or (lambda *a: a[4](0.0) or True))
 
 
 def wait_for(cond, timeout=3):
@@ -135,7 +135,7 @@ def test_without_the_model_the_windows_voice_is_used(cfg, tmp_path):
 def test_start_and_end_are_reported(cfg, tmp_path):
     got = []
     v = make(cfg, tmp_path, Engine())
-    v.on_start = lambda text, sec, loud, step: got.append((text, round(sec), len(loud)))
+    v.on_start = lambda text, sec, loud, step, heard_in: got.append((text, round(sec), len(loud)))
     v.on_end = got.append
     v.say("hello there")
     assert wait_for(lambda: len(got) == 2)
@@ -147,7 +147,8 @@ def test_start_and_end_are_reported(cfg, tmp_path):
 def test_stop_and_new_line_interrupt(cfg, tmp_path):
     said, ends = [], []
 
-    def slow(x, volume, output, stop):
+    def slow(x, volume, output, stop, started):
+        started(0.0)
         return not stop.wait(5)
 
     v = make(cfg, tmp_path, Engine(), player=slow)
@@ -199,3 +200,13 @@ def test_talk_spans_skip_clicks_and_silence():
     assert voice.talk_spans([0, 0, 0]) == []
     assert voice.talk_spans([0, .9, 0, 0, 0, 0, 0]) == []          # one 50 ms click is not speech
     assert voice.talk_spans([]) == []
+
+
+def test_start_waits_for_the_speaker(cfg, tmp_path):
+    heard = []
+    v = make(cfg, tmp_path, Engine(), player=lambda x, vol, out, stop, started: started(0.05) or True)
+    v.cfg = {**v.cfg, "mouth_delay_ms": 200}           # a Bluetooth speaker's hidden delay
+    v.on_start = lambda text, sec, loud, step, heard_in: heard.append(heard_in)
+    v.say("hello there")
+    assert wait_for(lambda: heard) and heard[0] == pytest.approx(0.25)
+    v.close()

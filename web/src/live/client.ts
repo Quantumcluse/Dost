@@ -27,7 +27,7 @@ export type SpotifyAccount = {
   account: string | null; product: string | null;
 };
 /** Sent once when he starts speaking: how open the mouth is, step by step. */
-export type SpeechEvent = { text: string; duration_ms: number; started_at: number; loudness: number[]; step_ms: number };
+export type SpeechEvent = { text: string; duration_ms: number; started_at: number; loudness: number[]; step_ms: number; heard_in_ms?: number };
 
 export class ApiError extends Error {}
 

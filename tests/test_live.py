@@ -126,6 +126,16 @@ def test_mouth_on_the_desk_rests_in_the_pauses(core):
         core._on_speech_end(True)
 
 
+def test_mouth_on_the_desk_waits_until_the_voice_is_heard(core):
+    core._on_speech_start("Hi.", 0.5, [1.0] * 10, 0.05, 0.6)   # heard in 0.6 s
+    try:
+        time.sleep(0.3)
+        assert core.sim.talking_until <= time.monotonic()      # not yet
+        assert wait_for(lambda: core.sim.talking_until > time.monotonic(), 1)
+    finally:
+        core._on_speech_end(True)
+
+
 def test_mouth_moves_on_the_desk_while_speaking(core):
     core.handle_text("what is 12 times 7")
     assert wait_for(lambda: core.sim.talking_until > time.monotonic(), 2)

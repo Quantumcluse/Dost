@@ -43,7 +43,8 @@ export function handle(event: string, data: unknown, now = performance.now()) {
   } else if (event === "sensors") {
     if (live.state) set({ state: { ...live.state, sensors: data as Sensors } });
   } else if (event === "speech") {
-    speech = data ? { event: data as SpeechEvent, at: now } : null;
+    const e = data as SpeechEvent | null;          // "at": when the voice is really heard
+    speech = e ? { event: e, at: now + (e.heard_in_ms ?? 0) } : null;
   } else if (event === "interaction") {
     set({ entries: live.entries + 1, last: data as Interaction });
   } else if (event === "settings") {

@@ -53,6 +53,7 @@ ALLOWED = {
     "speak.robot": _number(0, 0.5),
     "speak.speed": _number(0.7, 1.4),
     "speak.chirps": _switch,
+    "speak.mouth_delay_ms": _number(0, 600),
     "speak.output": _text(200),
     "voice.mic": _one_of("dost", "laptop"),
     "voice.listen_s": _number(1, 5, whole=True),

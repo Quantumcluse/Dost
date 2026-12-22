@@ -237,8 +237,10 @@ def _engines(cfg: dict, models: Path) -> list:
 # Playing
 # ---------------------------------------------------------------------------
 
-def play(x: np.ndarray, volume: float, output: str | None, stop: threading.Event) -> bool:
-    """Plays until the end or until stop is set. True if it finished."""
+def play(x: np.ndarray, volume: float, output: str | None, stop: threading.Event,
+         started: Callable[[float], None] = lambda _delay: None) -> bool:
+    """Plays until the end or until stop is set. True if it finished. started(delay) is called
+    once the sound is on its way: it is heard delay seconds later, the speaker's own buffer."""
     import sounddevice as sd
 
     block = int(0.03 * RATE)
@@ -250,6 +252,8 @@ def play(x: np.ndarray, volume: float, output: str | None, stop: threading.Event
                 out.write((piece * np.linspace(1, 0, len(piece), dtype=np.float32))[:, None])
                 return False
             out.write(piece[:, None].astype(np.float32))
+            if i == 0:
+                started(float(out.latency))
         out.write(np.zeros((int(0.05 * RATE), 1), np.float32))
     return True
 
@@ -279,7 +283,7 @@ class Voice:
         self._engines = _engines(cfg, Path(models)) if engines is None else engines
         self._failed: set[str] = set()
 
-        self.on_start: Callable | None = None       # (text, seconds, loudness, step)
+        self.on_start: Callable | None = None       # (text, seconds, loudness, step, heard in s)
         self.on_end: Callable | None = None         # (finished)
         self.on_problem: Callable | None = None     # (sentence)
 
@@ -377,16 +381,20 @@ class Voice:
     def _do(self, kind: str, text: str, style: str) -> None:
         volume = self.cfg["volume"]
         if kind == "chirp":
-            self.player(chirp(text), volume, self.cfg.get("output"), self._stop)
+            self.player(chirp(text), volume, self.cfg.get("output"), self._stop, lambda _delay: None)
             return
         x = self.render(text, style)
         if self._stop.is_set() or not len(x):
             return
-        if self.on_start:
-            self.on_start(text, len(x) / RATE, loudness(x), STEP_S)
+        def started(delay_s: float = 0.0):
+            # heard delay_s from now, and later still on speakers that hide their delay (Bluetooth)
+            if self.on_start:
+                hidden = max(0.0, float(self.cfg.get("mouth_delay_ms", 0))) / 1000
+                self.on_start(text, len(x) / RATE, loudness(x), STEP_S, delay_s + hidden)
+
         finished = False
         try:
-            finished = self.player(x, volume, self.cfg.get("output"), self._stop)
+            finished = self.player(x, volume, self.cfg.get("output"), self._stop, started)
         finally:
             if self.on_end:
                 self.on_end(finished)
@@ -474,7 +482,8 @@ def silent_voice(cfg: dict) -> Voice:
             t = np.arange(n) / RATE
             return (0.5 * np.sin(2 * np.pi * 220 * t) * np.abs(np.sin(12 * t))).astype(np.float32), RATE
 
-    def wait(x, _volume, _output, stop):
+    def wait(x, _volume, _output, stop, started):
+        started(0.0)
         return not stop.wait(len(x) / RATE)
 
     v = Voice(cfg, ".", ".", engines=[Silence()], player=wait)

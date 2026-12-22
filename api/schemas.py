@@ -39,6 +39,7 @@ class Speech(BaseModel):
 class SpeechEvent(Speech):
     loudness: list[float]
     step_ms: int
+    heard_in_ms: int = 0        # the speaker's delay: the voice is heard this long after the event
 
 
 class Music(BaseModel):

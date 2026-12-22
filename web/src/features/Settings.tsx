@@ -66,6 +66,8 @@ export function Settings() {
         {voice?.engine === "silent" ? <p className="notice">Dost was started without sound (<code>--mute</code>).</p>
           : voice && !voice.available.some((e) => e.name === "kitten") && <p className="notice">Dost's own voice isn't installed, so he uses a Windows voice. Run <code>python app/get_voice.py</code> once to get it (60 MB).</p>}
         <Pick id="speak.output" label="Speaker" options={names(voice?.outputs)} c={c} />
+        <Slide id="speak.mouth_delay_ms" label={`Mouth timing: waits ${v["speak.mouth_delay_ms"] ?? 0} ms`} ends={["Laptop speaker", "Bluetooth"]} min={0} max={600} step={20} c={c} />
+        <p className="notice">If his mouth on the desk moves before you hear him, slide this right until they match.</p>
         <button className="pill" disabled={!v["speak.enabled"]} onClick={() => act.run(() => post("/voice/say", { text: "Hi, I'm Dost. Do you like how I sound?" }))}>Try his voice</button>
       </Section>
       <Section title="Listening">

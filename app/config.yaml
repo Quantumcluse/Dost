@@ -119,6 +119,8 @@ speak:                         # Dost's voice, read aloud by the laptop
   robot_hz: 55
   speed: 1.0                   # how fast he talks; the pitch does not change it
   chirps: true                 # little robot sounds before some lines
+  mouth_delay_ms: 0            # the mouth on the desk waits this long for speakers that hide their
+                               # delay: about 200 for Bluetooth, 0 for the laptop's own
   windows_voice: Zira          # part of a Windows voice name (Zira or David)
 
 api:

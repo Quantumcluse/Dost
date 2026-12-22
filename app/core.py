@@ -384,17 +384,18 @@ class Core:
         """Stops talking at once."""
         self.voice.stop()
 
-    def _on_speech_start(self, text: str, duration_s: float, loudness: list[float], step_s: float):
+    def _on_speech_start(self, text: str, duration_s: float, loudness: list[float], step_s: float,
+                         heard_in_s: float = 0.0):
         self._problem("voice", None)
         with self._lock:
             self.speech = {"text": text, "duration_ms": round(duration_s * 1000),
                            "started_at": time.time()}
             # the mouth on the desk moves only while the voice sounds, and rests in its pauses
             self._talk = talk_spans(loudness, step_s) or [(0.0, duration_s)]
-            self._talk_t0 = time.monotonic()
+            self._talk_t0 = time.monotonic() + heard_in_s      # when you really hear it
             self._send_talk()
             self.hub.publish("speech", {**self.speech, "loudness": loudness,
-                                        "step_ms": round(step_s * 1000)})
+                                        "step_ms": round(step_s * 1000), "heard_in_ms": round(heard_in_s * 1000)})
             self._publish()
 
     def _on_speech_end(self, finished: bool):
