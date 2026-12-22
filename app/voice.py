@@ -109,6 +109,22 @@ def loudness(x: np.ndarray) -> list[float]:
     return [round(float(v), 2) for v in np.clip(rms / top, 0, 1)]
 
 
+def talk_spans(loud: list[float], step_s: float = STEP_S, level: float = 0.12,
+               gap_s: float = 0.18, shortest_s: float = 0.1) -> list[tuple[float, float]]:
+    """When the voice is really sounding, as (start, seconds): the mouth on the desk moves then
+    and rests in the pauses. Gaps shorter than gap_s (between words) don't close it."""
+    spans: list[list[float]] = []
+    for i, v in enumerate(loud):
+        if v < level:
+            continue
+        t = i * step_s
+        if spans and t - (spans[-1][0] + spans[-1][1]) <= gap_s:
+            spans[-1][1] = t + step_s - spans[-1][0]
+        else:
+            spans.append([t, step_s])
+    return [(round(a, 3), round(d, 3)) for a, d in spans if d >= shortest_s]
+
+
 def trim(x: np.ndarray, rate: int) -> np.ndarray:
     """Without the silence most engines put around a sentence."""
     loud = np.flatnonzero(np.abs(x) > 0.01 * (np.max(np.abs(x)) if len(x) else 0))

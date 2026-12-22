@@ -114,6 +114,18 @@ def test_old_firmware_gets_faces_it_knows(mp, tmp_path, monkeypatch):
         c.stop()
 
 
+def test_mouth_on_the_desk_rests_in_the_pauses(core):
+    loud = [1.0] * 4 + [0.0] * 12 + [1.0] * 4             # a word, 0.6 s of quiet, a word
+    core._on_speech_start("Hi. There.", 1.0, loud, 0.05)
+    try:
+        assert wait_for(lambda: core.sim.talking_until > time.monotonic(), 1)
+        time.sleep(0.45)
+        assert core.sim.talking_until <= time.monotonic()      # quiet: the mouth rests
+        assert wait_for(lambda: core.sim.talking_until > time.monotonic(), 1)   # and moves again
+    finally:
+        core._on_speech_end(True)
+
+
 def test_mouth_moves_on_the_desk_while_speaking(core):
     core.handle_text("what is 12 times 7")
     assert wait_for(lambda: core.sim.talking_until > time.monotonic(), 2)

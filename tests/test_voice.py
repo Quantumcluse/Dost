@@ -186,3 +186,16 @@ def test_preparing_waits_for_what_is_said_now(cfg, tmp_path):
     assert wait_for(lambda: not v.busy) and len(e.calls) == 2
     v.close()
     assert not any(t.name == "dost-speak" and t.is_alive() for t in threading.enumerate())
+
+
+# ----- the mouth on the desk follows the voice -----
+
+def test_talk_spans_rest_in_pauses_but_not_between_words():
+    loud = [0, .5, .6, .5, 0, 0, .4, .5] + [0] * 6 + [.7, .8, .9, .6, 0]
+    assert voice.talk_spans(loud) == [(0.05, 0.35), (0.7, 0.2)]
+
+
+def test_talk_spans_skip_clicks_and_silence():
+    assert voice.talk_spans([0, 0, 0]) == []
+    assert voice.talk_spans([0, .9, 0, 0, 0, 0, 0]) == []          # one 50 ms click is not speech
+    assert voice.talk_spans([]) == []

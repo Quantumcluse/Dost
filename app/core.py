@@ -23,7 +23,7 @@ import yaml
 from app import (beat, db, events, fusion, games, idle, intent, jokes, lines, link, memory, mood, presence, saathi,
                  settings, simulator, spotify, stt, timers, weather, wellbeing)
 from app.companion import Companion, Layer
-from app.voice import Voice
+from app.voice import Voice, talk_spans
 
 if getattr(sys, "frozen", False):
     ROOT = Path(sys.executable).resolve().parent    # the .exe folder
@@ -48,6 +48,8 @@ BEST_REACTION = "_best_reaction_ms"     # kept with the facts, not shown with th
 DOZE_AFTER_S = 40 * 60  # in focus sessions this long he nods off once,
 DOZE_AT = 0.6           # this far into it,
 DOZE_S = 4.0            # for this long
+TALK_EARLY_S = 0.05     # a stretch of voice is sent this much early, for the trip to the desk
+TALK_PAD_MS = 60        # and its mouth moves this much longer, so the end isn't clipped
 
 # how a line is spoken (app/voice): by rule, else by face
 STYLES = {
@@ -117,6 +119,8 @@ class Core:
         self._hearing = 0                   # clips still being turned into words and an answer
         self._published: dict | None = None
         self.speech: dict | None = None     # what is being said now
+        self._talk: list[tuple[float, float]] = []    # the stretches of voice still to come, for the desk's mouth
+        self._talk_t0 = 0.0
 
         self.sim = simulator.FakeSerial() if sim else None
         lc = cfg["link"]
@@ -385,8 +389,10 @@ class Core:
         with self._lock:
             self.speech = {"text": text, "duration_ms": round(duration_s * 1000),
                            "started_at": time.time()}
-            if self.link.connected and self.link.proto >= 2:
-                self.link.send({"talk": self.speech["duration_ms"]})
+            # the mouth on the desk moves only while the voice sounds, and rests in its pauses
+            self._talk = talk_spans(loudness, step_s) or [(0.0, duration_s)]
+            self._talk_t0 = time.monotonic()
+            self._send_talk()
             self.hub.publish("speech", {**self.speech, "loudness": loudness,
                                         "step_ms": round(step_s * 1000)})
             self._publish()
@@ -394,11 +400,20 @@ class Core:
     def _on_speech_end(self, finished: bool):
         with self._lock:
             self.speech = None
+            self._talk = []
             if not finished and self.link.connected and self.link.proto >= 2:
                 self.link.send({"talk": 0})
             self.companion.keep(Layer.ANSWER, self.cfg["idle"]["after_speech_s"])
             self.hub.publish("speech", None)
             self._publish()
+
+    def _send_talk(self):
+        """Opens the mouth on the desk for each stretch of voice as it starts. Called with the lock."""
+        gone = time.monotonic() - self._talk_t0
+        while self._talk and self._talk[0][0] <= gone + TALK_EARLY_S:
+            start, seconds = self._talk.pop(0)
+            if self.link.connected and self.link.proto >= 2:
+                self.link.send({"talk": round((start + seconds - gone) * 1000) + TALK_PAD_MS})
 
     # ----- hearing -----
 
@@ -1351,6 +1366,8 @@ class Core:
                 self._sync_at = self._shown = None
             if self.voice.busy:
                 self.companion.keep(Layer.ANSWER, self.cfg["idle"]["after_speech_s"])
+            if self._talk and self.speech:
+                self._send_talk()
             for c in self.companion.tick():
                 if c.layer == Layer.JOKE:
                     self.pending_joke = None
