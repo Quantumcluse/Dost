@@ -204,3 +204,13 @@ test("a long answer goes a page at a time with his voice, clear of the top", asy
     await shot(page, `long_${width}_2`);
   }
 });
+
+test("in study mode the ideas over the talk line are Saathi's own", async ({ page }) => {
+  await openWith(page, {});
+  await page.getByLabel("Say something to Dost").focus();
+  await expect(page.locator(".idea", { hasText: "What's the weather?" })).toBeVisible();
+  await show(page, { mode: "saathi", face: "saathi" });
+  await expect(page.locator(".idea", { hasText: "What are my deadlines?" })).toBeVisible();
+  await expect(page.locator(".idea", { hasText: "What's the weather?" })).toHaveCount(0);
+  await expect(page.getByPlaceholder("Ask Saathi…")).toBeVisible();
+});

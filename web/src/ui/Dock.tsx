@@ -113,6 +113,8 @@ function TimeItem({ run, ...o }: Opener & { run: Run }) {
 }
 
 const IDEAS = ["What's the weather?", "How is the room?", "Tell me a joke", "What is 15% of 80?", "Start a focus session", "Play some music"];
+/** Saathi can't answer Dost's questions, so in study mode the ideas are his own. */
+const SAATHI_IDEAS = ["What are my deadlines?", "How's my attendance?", "What's my GPA?", "What should I study?", "What's the time?", "Back to Dost"];
 
 /** Where you talk to him: type, or press the microphone and speak. Shaped like your side of a conversation. */
 function Talk({ busy, onSay, run }: { busy: boolean; onSay: (t: string) => void; run: Run }) {
@@ -123,6 +125,7 @@ function Talk({ busy, onSay, run }: { busy: boolean; onSay: (t: string) => void;
   useLiquid(form, { variable: "--g-filter-clear", blur: 6, bend: 30, saturate: 1.6 });
   const activity = useLive((l) => l.state?.activity), until = useLive((l) => l.state?.listen_until);
   const plugged = useLive((l) => !!l.state?.device.connected), off = useLive((l) => l.link !== "on");
+  const saathi = useLive((l) => l.link === "on" && l.state?.mode === "saathi");
   const changed = useLive((l) => l.settings);
   const saved = useLoad<SettingsReply>("/settings", off).data;
   const settings = changed ?? saved?.values;
@@ -149,12 +152,12 @@ function Talk({ busy, onSay, run }: { busy: boolean; onSay: (t: string) => void;
     <form ref={form} className="talk glass clear" onSubmit={submit} data-listening={listening} data-focused={focused}>
       {focused && !text && !off && (
         <div className="ideas" role="group" aria-label="Things to say">
-          {IDEAS.map((i) => <button key={i} type="button" className="idea glass clear" onPointerDown={(e) => e.preventDefault()} onClick={() => send(i)}>{i}</button>)}
+          {(saathi ? SAATHI_IDEAS : IDEAS).map((i) => <button key={i} type="button" className="idea glass clear" onPointerDown={(e) => e.preventDefault()} onClick={() => send(i)}>{i}</button>)}
         </div>
       )}
       {listening
         ? <p className="hearing"><i />Speak now{until ? `, ${Math.max(0, Math.ceil(until - now / 1000))} s left` : ""}</p>
-        : <input ref={input} aria-label="Say something to Dost" placeholder={off ? "Dost isn't running" : "Talk to Dost…"} value={text} maxLength={500}
+        : <input ref={input} aria-label="Say something to Dost" placeholder={off ? "Dost isn't running" : saathi ? "Ask Saathi…" : "Talk to Dost…"} value={text} maxLength={500}
           onChange={(e) => setText(e.target.value)} disabled={off} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />}
       {activity === "speaking"
         ? <button type="button" className="round" aria-label="Stop talking" onClick={() => run(() => post("/voice/stop"))}><Icon name="stop" /></button>
