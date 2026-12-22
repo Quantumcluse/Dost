@@ -185,3 +185,22 @@ test("an open pane never covers him", async ({ page }) => {
     }
   }
 });
+
+test("a long answer goes a page at a time with his voice, clear of the top", async ({ page }) => {
+  const text = "You have 7 deadlines. Data Structures report due tomorrow, then the Calculus quiz on Friday, "
+    + "and the Physics lab on Monday. And 4 more on my screen. Bold strategy, leaving it all for the weekend. "
+    + "Want me to plan your study time?";
+  for (const [width, height] of [[1280, 800], [1024, 640]]) {
+    await page.setViewportSize({ width, height });
+    const speech = { text, duration_ms: 6000, started_at: Date.now() / 1000 };
+    await openWith(page, { face: "saathi_shock", mode: "saathi", speech, text: "1/7 DS report tmrw" });
+    await send(page, "speech", { ...speech, loudness: [], step_ms: 50 });
+    await expect(page.locator(".bubble-page")).toHaveText(/^1\/\d$/);
+    const [bubble, system, brand] = await Promise.all([".bubble", ".system", ".brand"].map((s) => box(page, s)));
+    expect(apart(bubble, system) && apart(bubble, brand), `the bubble keeps clear of the top at ${width}`).toBe(true);
+    await expect(page.locator(".bubble-page")).toHaveText(/^2\//, { timeout: 5000 });     // his voice moves on, so does the page
+    const next = await box(page, ".bubble");
+    expect(apart(next, system) && apart(next, brand), `the next page too at ${width}`).toBe(true);
+    await shot(page, `long_${width}_2`);
+  }
+});

@@ -120,12 +120,15 @@ code { font: 13px ui-monospace, Consolas, monospace; background: var(--fill-2); 
 
 /* his words, in his own voice, beside his head; on the other side when a pane is there */
 .bubble-space { position: absolute; z-index: 3; left: calc(var(--cx) + var(--u) * 178); bottom: calc(100% - var(--floor) + var(--u) * 418);
-  width: min(380px, calc(100% - var(--cx) - var(--u) * 178 - 20px)); display: flex; transition: left .9s var(--ease); pointer-events: none; }
+  width: min(380px, calc(100% - var(--cx) - var(--u) * 178 - 20px)); display: flex; transition: left .9s var(--ease); pointer-events: none;
+  max-height: calc(var(--floor) - var(--u) * 418 - 96px); align-items: flex-end; }    /* never up under the buttons at the top */
 .app[data-side=right] .bubble-space { left: auto; right: calc(100% - var(--cx) + var(--u) * 178); width: min(380px, calc(var(--cx) - var(--u) * 178 - 20px)); justify-content: flex-end; }
 .bubble { pointer-events: auto; padding: 14px 20px 15px; border-radius: 26px 26px 26px 8px; max-width: 100%;
   font: 400 20px/1.35 var(--ui); letter-spacing: -.017em; text-wrap: pretty; overflow-wrap: anywhere;
   animation: say .55s var(--spring) both; transform-origin: 0 100%; }
 .bubble[data-long=true] { font-size: 18px; }
+.bubble { max-height: 100%; overflow: hidden; }
+.bubble-page { display: block; margin-top: 6px; font: 600 12px/1 var(--ui); letter-spacing: .04em; opacity: .55; font-variant-numeric: tabular-nums; }
 .app[data-side=right] .bubble { border-radius: 26px 26px 8px 26px; transform-origin: 100% 100%; }
 .bubble[data-error=true] { color: var(--danger); font: 500 15px/1.4 var(--ui); }
 @keyframes say { from { opacity: 0; scale: .7; translate: 0 10px; } }

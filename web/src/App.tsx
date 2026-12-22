@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { attend } from "./avatar/attention";
 import { Dost, reducedMotion, VIEW } from "./avatar/Dost";
@@ -10,8 +10,9 @@ import { Music } from "./features/Music";
 import { Room } from "./features/Room";
 import { Settings } from "./features/Settings";
 import { Time } from "./features/Time";
+import { pageWhileSpeaking, readingMs, splitPages } from "./ui/pages";
 import { post, say, type Weather } from "./live/client";
-import { useLive } from "./live/store";
+import { getSpeech, useLive } from "./live/store";
 import { useSky, World } from "./scene/World";
 import { useCover } from "./ui/cover";
 import { Dock } from "./ui/Dock";
@@ -150,16 +151,40 @@ function System({ open, onOpen }: { open: PaneId | null; onOpen: (p: PaneId | nu
   );
 }
 
-/** What Dost says, in his own voice, beside his head. */
+/** What Dost says, in his own voice, beside his head; a long line a page at a time. */
 function Bubble({ error }: { error: string | null }) {
   const text = useLive((l) => (l.link === "lost" ? "The program behind me has stopped. Start Dost again and I'll be right back."
     : l.state?.speech?.text || (l.state?.text && l.state.text !== l.state.music.track ? l.state.text : "")));   // the song's name is on the sticker already
+  const speaking = useLive((l) => !!l.state?.speech);
   const shown = error ?? text;
+  const pages = useMemo(() => (shown ? splitPages(shown) : []), [shown]);
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    setPage(0);
+    if (pages.length < 2) return;
+    if (speaking) {                                  // with his voice
+      const follow = setInterval(() => {
+        const s = getSpeech();
+        if (s && s.event.text === shown) setPage(pageWhileSpeaking(pages, performance.now() - s.at, s.event.duration_ms));
+      }, 150);
+      return () => clearInterval(follow);
+    }
+    let n = 0, turn: ReturnType<typeof setTimeout>;   // taking turns, long enough to read each
+    const next = () => { turn = setTimeout(() => { n = (n + 1) % pages.length; setPage(n); next(); }, readingMs(pages[n])); };
+    next();
+    return () => clearTimeout(turn);
+  }, [pages, speaking, shown]);
+  const now = pages[Math.min(page, pages.length - 1)] ?? "";
   const glass = useRef<HTMLParagraphElement>(null);
   useLiquid(glass, { variable: "--g-filter-clear", blur: 5, bend: 30, saturate: 1.5 });
   return (
     <div className="bubble-space" aria-live="polite">
-      {shown && <p ref={glass} className="bubble glass clear" key={shown} data-error={!!error} data-long={shown.length > 60}>{shown}</p>}
+      {now && (
+        <p ref={glass} className="bubble glass clear" key={now} data-error={!!error} data-long={now.length > 60}>
+          {now}
+          {pages.length > 1 && <span className="bubble-page" aria-label={`page ${page + 1} of ${pages.length}`}>{page + 1}/{pages.length}</span>}
+        </p>
+      )}
     </div>
   );
 }
