@@ -373,6 +373,10 @@ def _listing(items: list[str]) -> str:
     return ", ".join(items[:-1]) + " and " + items[-1]
 
 
+# deadlines are told with a calm face, however many there are: the words carry the sarcasm
+CALM = "saathi"
+
+
 def deadlines_reply(data: dict, now: dt.datetime | None = None) -> Reply:
     now = now or dt.datetime.now()
     items = [d for d in data.get("deadlines") or [] if d.get("state") != "submitted"]
@@ -383,7 +387,7 @@ def deadlines_reply(data: dict, now: dt.datetime | None = None) -> Reply:
     age = _age_note(data, "deadlines")
 
     if n == 0:
-        return Reply("saathi_smug", "Zero deadlines. Either you're a genius, or Google Classroom "
+        return Reply(CALM, "Zero deadlines. Either you're a genius, or Google Classroom "
                      "forgot about you. I'm betting on the second one." + age,
                      ["No deadlines. Sus."], "saathi_deadlines_none", "nothing pending in Saathi")
 
@@ -397,18 +401,18 @@ def deadlines_reply(data: dict, now: dt.datetime | None = None) -> Reply:
     if late:
         opening = (f"You have {n} pending, and {len(late)} of them {'is' if len(late) == 1 else 'are'} "
                    f"already late. Bold strategy.")
-        face, rule = "saathi_shock", "saathi_deadlines_late"
+        face, rule = CALM, "saathi_deadlines_late"
     elif n <= 2:
         opening = (f"Just {'one deadline' if n == 1 else 'two deadlines'}. Look at you, "
                    f"almost a functioning student.")
-        face, rule = "saathi_smug", "saathi_deadlines_few"
+        face, rule = CALM, "saathi_deadlines_few"
     elif n <= 5:
         opening = (f"{n} deadlines. Not a crisis yet, but I can see one from here.")
-        face, rule = "saathi_think", "saathi_deadlines_some"
+        face, rule = CALM, "saathi_deadlines_some"
     else:
         opening = (f"{n} deadlines. {len(soon)} of them this week. I'd start panicking, "
                    f"but you're clearly the expert at that.")
-        face, rule = "saathi_shock", "saathi_deadlines_many"
+        face, rule = CALM, "saathi_deadlines_many"
     say = f"{opening} First: {_listing(told)}.{more}{age}"
     return Reply(face, say, pages, rule, f"{n} pending, {len(late)} late, {len(soon)} this week")
 

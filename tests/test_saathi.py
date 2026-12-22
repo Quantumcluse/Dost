@@ -197,10 +197,10 @@ def test_every_page_fits_the_screen():
 
 
 @pytest.mark.parametrize("n, rule, face", [
-    (0, "saathi_deadlines_none", "saathi_smug"),
-    (1, "saathi_deadlines_few", "saathi_smug"),
-    (4, "saathi_deadlines_some", "saathi_think"),
-    (8, "saathi_deadlines_many", "saathi_shock"),
+    (0, "saathi_deadlines_none", "saathi"),
+    (1, "saathi_deadlines_few", "saathi"),
+    (4, "saathi_deadlines_some", "saathi"),
+    (8, "saathi_deadlines_many", "saathi"),
 ])
 def test_the_more_deadlines_the_more_sarcasm(n, rule, face):
     r = s.deadlines_reply({**SUMMARY, "deadlines": [deadline(days=d + 1) for d in range(n)]}, NOW)

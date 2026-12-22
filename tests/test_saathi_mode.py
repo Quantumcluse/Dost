@@ -113,7 +113,7 @@ def test_deadlines_with_sarcasm_and_pages(dost):
     say(dost, "study mode on")
     r = say(dost, "what are my deadlines")
     assert r["command"] == "deadlines" and r["rule"] == "saathi_deadlines_many"
-    assert r["face"] == "saathi_shock" and "8 deadlines" in r["say"]
+    assert r["face"] == "saathi" and "8 deadlines" in r["say"]          # told calmly
     assert r["text"].startswith("1/8 ") and dost.sim.text == r["text"]
     # the pages turn by themselves...
     assert wait_for(lambda: dost.sim.text.startswith("2/8 "), 2)
